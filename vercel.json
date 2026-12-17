@@ -1,0 +1,17 @@
+{
+  "buildCommand": "npm run release",
+  "outputDirectory": "dist",
+  "headers": [
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    }
+  ],
+  "installCommand": "npm ci --no-audit --no-fund",
+  "framework": null
+}
