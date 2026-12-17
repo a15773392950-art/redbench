@@ -1,33 +1,3 @@
-const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-let departure;
-
-function leave(url, delay) {
-  if (reduced.matches) {
-    location.assign(url);
-    return;
-  }
-  departure = setTimeout(() => location.assign(url), delay);
-}
-
-document.addEventListener('click', event => {
-  if (event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-  const tile = event.target.closest('.tile');
-  if (tile) {
-    event.preventDefault();
-    if (departure) return;
-    tile.classList.add('opening');
-    leave(tile.href, 125);
-  }
-});
-
-function reset() {
-  clearTimeout(departure);
-  departure = undefined;
-  document.querySelector('.opening')?.classList.remove('opening');
-}
-window.addEventListener('pageshow', reset);
-window.addEventListener('pagehide', reset);
-
 // Fetch the alternate image only for pointer or keyboard users. Keep the
 // cover visible until its replacement has decoded, even on a slow connection.
 for (const tile of document.querySelectorAll('.tile:has(template)')) {

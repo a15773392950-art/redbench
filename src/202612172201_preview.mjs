@@ -10,7 +10,7 @@ if (process.argv.includes('--watch')) {
   function rebuild() {
     if (building) { pending = true; return; }
     building = true;
-    const child = spawn(process.execPath, [join(import.meta.dirname, '202612172154_build.mjs')], {stdio:'inherit'});
+    const child = spawn(process.execPath, [join(import.meta.dirname, '202612172201_build.mjs')], {stdio:'inherit'});
     child.on('exit', code => {
       building = false;
       console.log(code ? '构建失败，预览保留上次成功的内容。' : '内容已更新，请刷新浏览器。');

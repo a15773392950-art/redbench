@@ -127,6 +127,18 @@ test('WORK has three desktop columns and one on phones, with matching image size
   }
 });
 
+test('each work opens separately while main navigation stays in the same tab', async () => {
+  const grid = await html('work');
+  const links = grid.match(/<a class="tile"[^>]*>/g) ?? [];
+  assert.equal(links.length, (await json('works.json')).works.length);
+  for (const link of links) {
+    assert.match(link, /target="_blank"/);
+    assert.match(link, /rel="noopener"/);
+  }
+  const navigation = grid.match(/<nav\b[\s\S]*?<\/nav>/)[0];
+  assert.doesNotMatch(navigation, /target="_blank"/);
+});
+
 test('only pages with strong text load distinct 900 faces for both scripts', async () => {
   const routes = [...(await html('work')).matchAll(/class="tile" href="([^"]+)\/index\.html"/g)];
   for (const route of ['', 'work', 'info', ...routes.map(m => m[1])]) {

@@ -89,7 +89,7 @@ main { flex: 1 0 auto; }
 }
 .tile img.alt, .tile.ready:focus-visible img:first-child { opacity: 0; }
 .tile.ready:focus-visible img.alt { opacity: 1; }
-.tile:active, .tile.opening { opacity: .38; }
+.tile:active { opacity: .38; }
 @media (hover: hover) {
   nav a:hover { color: black; }
   .tile.ready:hover img:first-child { opacity: 0; }

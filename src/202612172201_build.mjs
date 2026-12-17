@@ -21,9 +21,9 @@ const cardSize = '(max-width: 768px) 88.74vw, (pointer: coarse) and (max-height:
 
 await rm(output, { recursive: true, force: true });
 await mkdir(join(output, 'assets'), { recursive: true });
-const style = await readFile('src/202612172154_site.css', 'utf8');
+const style = await readFile('src/202612172201_site.css', 'utf8');
 await copyFile('src/202612162218_local.js', join(output, 'local.js'));
-const js = await asset('site.js', await readFile('src/202612172045_site.js'));
+const js = await asset('site.js', await readFile('src/202612172201_site.js'));
 const favicon = await asset('favicon.png', await sharp('resource/favicon/202612170022_红色板凳.webp')
   .resize(140, 140)
   .extend({ top: 20, bottom: 20, left: 20, right: 20, background: '#ffffff' })
@@ -77,7 +77,7 @@ function image(picture, alt, sizes, attrs = '') {
 function tile(item, i) {
   const cover = image(item.cover, item.name, cardSize, i < 3 ? '' : 'loading="lazy"');
   const title = item.title ? `<template>${image(item.title, '', cardSize, 'class="alt" fetchpriority="low"')}</template>` : '';
-  return `<a class="tile" href="${item.route}/index.html">${cover}${title}</a>`;
+  return `<a class="tile" href="${escape(item.route)}/index.html" target="_blank" rel="noopener" aria-description="在新标签页打开">${cover}${title}</a>`;
 }
 
 async function article(item) {
