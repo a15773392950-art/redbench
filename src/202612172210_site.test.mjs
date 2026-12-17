@@ -47,8 +47,8 @@ test('home is text-only, navigation and footer are shared', async () => {
 
 test('only the footer wordmark uses the embedded three-letter RBA Regular subset', async () => {
   const {works, info} = await json('works.json');
-  for (const file of ['index.html', 'work/index.html', info.href, ...works.map(w => w.href)]) {
-    const page = await text(file);
+  for (const file of ['', 'work', info.href, ...works.map(w => w.href)]) {
+    const page = await html(file);
     assert.equal(page.match(/class="signature"/g)?.length, 1, file);
     assert.match(page, /<footer>\s*<div class="signature" role="img" aria-label="RBA">RBA<\/div>/);
   }
@@ -139,9 +139,31 @@ test('each work opens separately while main navigation stays in the same tab', a
   assert.doesNotMatch(navigation, /target="_blank"/);
 });
 
+test('public links and canonical URLs use clean paths while preserving display names', async () => {
+  const { works, info } = await json('works.json');
+  assert.equal(info.href, 'info');
+  for (const work of works) {
+    assert.equal(work.href, 'work/' + work.name.toLowerCase().replace(/\s+/gu, ''));
+  }
+  for (const route of ['', 'work', info.href, ...works.map(w => w.href)]) {
+    const page = await html(route);
+    const canonical = new URL(route, 'https://redbench.art/').href;
+    assert.ok(page.includes(`rel="canonical" href="${canonical}"`));
+    assert.ok(page.includes(`property="og:url" content="${canonical}"`));
+    assert.doesNotMatch(page, /<a [^>]*href="[^"]*index\.html"/);
+    for (const [nav, href] of [['home', './'], ['work', 'work'], ['info', 'info']]) {
+      assert.ok(page.includes(`href="${href}" data-nav="${nav}"`));
+    }
+  }
+  const config = JSON.parse(await readFile('vercel.json', 'utf8'));
+  assert.equal(config.cleanUrls, true);
+  assert.equal(config.trailingSlash, false);
+  assert.ok(config.redirects.some(r => r.source.startsWith('/work/Brand%20Party') && r.destination === '/work/brandparty'));
+});
+
 test('only pages with strong text load distinct 900 faces for both scripts', async () => {
-  const routes = [...(await html('work')).matchAll(/class="tile" href="([^"]+)\/index\.html"/g)];
-  for (const route of ['', 'work', 'info', ...routes.map(m => m[1])]) {
+  const { works } = await json('works.json');
+  for (const route of ['', 'work', 'info', ...works.map(w => w.href)]) {
     const page = await html(route);
     const heavy = page.match(/href="([^"]+-heavy.css)"/)?.[1];
     assert.equal(Boolean(heavy), page.includes('<strong>'), route);
@@ -161,9 +183,8 @@ test('works.json matches the published gallery, including ordered video and INFO
   const { works, info } = await json('works.json');
   const grid = await html('work');
   assert.deepEqual(works.map(w => w.href), [...grid.matchAll(/class="tile" href="([^"]+)"/g)].map(m => m[1]));
-  assert.equal(info.href, 'info/index.html');
   for (const item of [...works, info]) {
-    const page = await text(item.href);
+    const page = await html(item.href);
     const folder = join('resource/image', item === info ? 'info' : item.id + ' ' + item.name);
     const files = await readdir(folder);
     if (files.includes('content.md')) assert.equal(item.content, await readFile(join(folder, 'content.md'), 'utf8'));
@@ -184,10 +205,10 @@ test('works.json matches the published gallery, including ordered video and INFO
 
 test('each gallery item opens a self-contained page with working responsive assets', async () => {
   const grid = await html('work');
-  const routes = Array.from(grid.matchAll(/class="tile" href="([^"]+)\/index\.html"/g), m => m[1]);
+  const routes = Array.from(grid.matchAll(/class="tile" href="([^"]+)"/g), m => m[1]);
   const folders = (await readdir('resource/image')).filter(name => /^\d+\s/.test(name))
     .sort((a,b) => parseInt(b) - parseInt(a));
-  assert.deepEqual(routes, folders.map(name => 'work/' + name.replace(/^\d+\s+/, '')));
+  assert.deepEqual(routes, folders.map(name => 'work/' + name.replace(/^\d+\s+/, '').replace(/\s+/gu, '').toLowerCase()));
   for (const route of ['', 'work', 'info', ...routes]) {
     const page = await html(route);
     assert.doesNotMatch(page, /\/archive\/|\/resource\/image\/|\.pdf"/i);

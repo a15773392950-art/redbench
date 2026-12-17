@@ -1,6 +1,15 @@
 {
   "buildCommand": "npm run release",
   "outputDirectory": "dist",
+  "cleanUrls": true,
+  "trailingSlash": false,
+  "redirects": [
+    {
+      "source": "/work/Brand%20Party/:path*",
+      "destination": "/work/brandparty",
+      "permanent": true
+    }
+  ],
   "headers": [
     {
       "source": "/assets/(.*)",

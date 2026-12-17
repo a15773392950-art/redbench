@@ -5,8 +5,8 @@
     "node": ">=22.12"
   },
   "scripts": {
-    "build": "node src/202612172201_build.mjs",
-    "preview": "node src/202612172201_preview.mjs",
+    "build": "node src/202612172212_build.mjs",
+    "preview": "node src/202612172212_preview.mjs",
     "dev": "npm run build && npm run preview -- --watch",
     "release": "npm test && node src/202612171852_release.mjs",
     "test": "npm run build && node --test src/*.test.mjs"

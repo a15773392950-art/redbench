@@ -14,7 +14,7 @@ process.chdir(join(import.meta.dirname, '..'));
 const output = 'build/site';
 const root = 'resource/image';
 const { asset, project } = media(output);
-const template = await readFile('src/202612172134_layout.html', 'utf8');
+const template = await readFile('src/202612172209_layout.html', 'utf8');
 const brand = 'RedBencH(Anjie)';
 // The gallery spans 94.4vw. Images fill 94% of a mobile tile and 90% elsewhere.
 const cardSize = '(max-width: 768px) 88.74vw, (pointer: coarse) and (max-height: 540px) 88.74vw, 28.32vw';
@@ -23,7 +23,7 @@ await rm(output, { recursive: true, force: true });
 await mkdir(join(output, 'assets'), { recursive: true });
 const style = await readFile('src/202612172201_site.css', 'utf8');
 await copyFile('src/202612162218_local.js', join(output, 'local.js'));
-const js = await asset('site.js', await readFile('src/202612172201_site.js'));
+const js = await asset('site.js', await readFile('src/202612172209_site.js'));
 const favicon = await asset('favicon.png', await sharp('resource/favicon/202612170022_红色板凳.webp')
   .resize(140, 140)
   .extend({ top: 20, bottom: 20, left: 20, right: 20, background: '#ffffff' })
@@ -46,7 +46,7 @@ async function readerPath() {
 async function page(route, active, content = '', item = null) {
   const title = [item?.name || (active !== 'home' ? active.toUpperCase() : ''), brand].filter(Boolean).join(' | ');
   const description = item?.description || '安杰的设计作品集';
-  const canonical = new URL(route ? route + '/' : '', 'https://redbench.art/').href;
+  const canonical = new URL(route, 'https://redbench.art/').href;
   const tags = [
     `<base href="${route ? '../'.repeat(route.split('/').length) : './'}">`,
     `<link rel="canonical" href="${escape(canonical)}">`,
@@ -77,7 +77,7 @@ function image(picture, alt, sizes, attrs = '') {
 function tile(item, i) {
   const cover = image(item.cover, item.name, cardSize, i < 3 ? '' : 'loading="lazy"');
   const title = item.title ? `<template>${image(item.title, '', cardSize, 'class="alt" fetchpriority="low"')}</template>` : '';
-  return `<a class="tile" href="${escape(item.route)}/index.html" target="_blank" rel="noopener" aria-description="在新标签页打开">${cover}${title}</a>`;
+  return `<a class="tile" href="${escape(item.route)}" target="_blank" rel="noopener" aria-description="在新标签页打开">${cover}${title}</a>`;
 }
 
 async function article(item) {
@@ -103,8 +103,10 @@ const works = [];
 for (const folder of await list(root, true)) {
   const match = folder.match(/^(\d+)\s+(.+)$/);
   if (!match) continue;
-  const route = 'work/' + match[2];
-  if (works.some(w => w.route === route)) throw new Error(`作品名重复 ${folder}`);
+  const slug = match[2].replace(/\s+/gu, '').toLowerCase();
+  if (!slug || slug === '.' || slug === '..' || /[?#%]/.test(slug)) throw new Error(`作品网址无效 ${folder}`);
+  const route = 'work/' + slug;
+  if (works.some(w => w.route === route)) throw new Error(`作品网址重复 ${folder} (/${route})`);
   const item = { id: match[1], name: match[2], route, ...await project(join(root, folder)) };
   works.push(item);
   console.log(folder, item.photos.length, 'media', item.book ? '+ reader' : '');
@@ -126,7 +128,7 @@ await localPayloads(output);
 function catalogEntry(item) {
   return {
     id: item.id || 'info', name: item.name, sort: item.sort,
-    href: (item.route || 'info') + '/index.html',
+    href: item.route || 'info',
     cover: item.cover?.url, title: item.title?.url,
     content: item.markdown,
     photos: item.photos.map(photo => photo.url),
