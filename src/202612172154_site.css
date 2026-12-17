@@ -1,0 +1,217 @@
+:root {
+  --accent: #f00;
+  --muted: #b5b5b5;
+  --unit: min(1px, 100vw / 1512);
+  --edge: max(14px, 27 * var(--unit));
+  --nav: clamp(26px, 4vw, 48px);
+  --text: clamp(16px, 1.65vw, 20px);
+  --latin: "Google Sans";
+  color-scheme: light;
+  background: white;
+  color: black;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.25;
+  font-synthesis: none;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Select the same Google Sans master at 18px, following each fluid font size below. */
+@media (min-width: 360px) { nav { --latin: "Google Sans 18"; } }
+@media (min-width: calc(18px / .0165)) { article { --latin: "Google Sans 18"; } }
+@media (min-width: 1134px), (min-width: calc(18px / .019)) and (max-width: 1000px) {
+  footer { --latin: "Google Sans 18"; }
+}
+:root, nav, article, footer, .copy [lang="en"] {
+  font-family: var(--latin), "HarmonyOS Sans", sans-serif !important;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  overflow-x: clip;
+}
+a { color: inherit; text-decoration: none; }
+button { color: inherit; font: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  padding-top: env(safe-area-inset-top);
+  pointer-events: none;
+}
+nav {
+  display: flex;
+  align-items: center;
+  font-size: var(--nav);
+  line-height: 1.25;
+  gap: calc(83 * var(--unit));
+  padding: 10px calc(var(--edge) + 1px) 0 max(12px, 17 * var(--unit));
+  white-space: nowrap;
+}
+nav a { pointer-events: auto; color: var(--muted); transition: color 140ms; }
+nav a:first-child { margin-right: auto; }
+nav a[aria-current], nav a:focus-visible { color: black; }
+nav span, footer span { color: var(--accent); }
+
+main { flex: 1 0 auto; }
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-content: start;
+  margin: 0 2.8vw;
+  padding: clamp(36px, 2vw, 72px) 0 8vw;
+  min-height: calc(100svh - 1.25 * var(--nav) - 10px);
+}
+.tile {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+  transition: opacity 125ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.tile img {
+  position: absolute;
+  inset: 5%;
+  width: 90%;
+  height: 90%;
+  object-fit: contain;
+  transition: opacity 160ms ease;
+}
+.tile img.alt, .tile.ready:focus-visible img:first-child { opacity: 0; }
+.tile.ready:focus-visible img.alt { opacity: 1; }
+.tile:active, .tile.opening { opacity: .38; }
+@media (hover: hover) {
+  nav a:hover { color: black; }
+  .tile.ready:hover img:first-child { opacity: 0; }
+  .tile.ready:hover img.alt { opacity: 1; }
+  .contact a:hover, .copy a:hover { color: var(--accent); }
+}
+
+main:has(article) {
+  overflow: clip;
+  padding: clamp(36px, 3.44vw, 52px) 0 clamp(72px, 8vw, 130px);
+}
+article {
+  margin-inline: auto;
+  width: min(1000px, 92%);
+  font-size: var(--text);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.copy > * { margin-block: 0 1.25em; }
+.copy > :last-child { margin-bottom: 0; }
+.copy :is(h1,h2,h3,h4,h5,h6) { font-size: inherit; }
+/* Both fonts contain curly quotes. The surrounding language selects their glyphs. */
+.copy [lang="zh-CN"] { font-family: "HarmonyOS Sans", var(--latin), sans-serif !important; }
+.copy em { font-synthesis: style; font-style: oblique 14deg; }
+.copy strong { font-weight: 900; }
+.copy mark { color: var(--accent); background: transparent; }
+.copy a { text-decoration: underline; text-underline-offset: .15em; }
+.copy img { max-width: 100%; height: auto; }
+.copy pre, .copy table { display: block; overflow: auto; }
+.copy blockquote { margin-inline: 0; border-left: 2px solid; padding-left: 1em; }
+.placeholder { margin: 0; color: var(--muted); }
+.photos { display: grid; gap: clamp(12px, 1.65vw, 25px); }
+.photos img, .photos video { display: block; width: 100%; height: auto; }
+.copy + .photos { margin-top: clamp(36px, 3.3vw, 50px); }
+article [data-manifest] { margin: 48px 0 0; }
+article [data-manifest]:not(.inline-book) { aspect-ratio: 2 / var(--ratio); }
+article .inline-book-stage { height: auto; aspect-ratio: 2 / var(--ratio); }
+article :is(.inline-book-controls, .inline-foldout-handle, .inline-book-status) {
+  font-family: "Google Sans", "HarmonyOS Sans", sans-serif !important;
+  font-weight: 700;
+}
+article .inline-book-paper:focus-visible { outline: 1px solid var(--muted); outline-offset: 4px; }
+
+footer {
+  margin: 0 calc(var(--edge) - 1px) 0 var(--edge);
+  overflow: clip;
+  border-top: 1px solid;
+  display: grid;
+  /* The first column ends at the A. Keep the city column at its original position. */
+  grid-template-columns: max-content 1fr calc(100% - 884 * var(--unit));
+  height: calc(208 * var(--unit));
+  align-items: start;
+  font-size: calc(24 * var(--unit));
+  line-height: 1.25;
+  white-space: nowrap;
+}
+/* Shape all three letters together so both pairs use RBA Regular's kerning. */
+footer .signature {
+  font-family: "RBA", serif !important;
+  font-weight: 400;
+  font-size: min(192px, 100vw * 192 / 1512);
+  line-height: .93;
+  height: 1em;
+  margin-top: calc(10 * var(--unit));
+  -webkit-user-select: none;
+  user-select: none;
+}
+.contact, .places { padding-top: calc(30 * var(--unit)); }
+.contact a {
+  display: block;
+  width: fit-content;
+  /* Align the ink of E and I, accounting for their shared Google Sans side bearing. */
+  text-indent: -.084em;
+  transition: color 140ms;
+}
+
+/* Reapply after font shorthands on controls and the reader. */
+:root, .signature, button, input,
+article :is(.inline-book-controls, .inline-foldout-handle, .inline-book-status) {
+  font-kerning: normal;
+  font-feature-settings: "kern" 1;
+  font-optical-sizing: auto;
+  letter-spacing: normal;
+}
+
+@media (max-width: 1000px) {
+  footer { grid-template-columns: max-content 1fr 30%; font-size: max(14px, 1.9vw); }
+  article { line-height: 1.42; }
+}
+@media (max-width: 740px) {
+  :root { --nav: 5vw; }
+  nav { gap: 4vw; padding-top: 12px; }
+  nav a { padding-block: 6px; }
+  footer {
+    grid-template-columns: max-content minmax(0, 1fr);
+    row-gap: 10px;
+    height: auto;
+    padding-block: 14px 20px;
+    font-size: clamp(12px, 3.14vw, 17px);
+  }
+  footer .signature { grid-row: 1 / 3; font-size: min(26vw, 140px); margin-top: -.06em; }
+  .contact, .places { padding: 0; }
+  .contact { white-space: normal; overflow-wrap: anywhere; }
+  .places { justify-self: end; }
+}
+@media (max-width: 768px), (pointer: coarse) and (max-height: 540px) {
+  .grid { grid-template-columns: minmax(0, 1fr); padding-top: 7vw; }
+  .tile img { inset: 3%; width: 94%; height: 94%; }
+  article [data-manifest] { display: none; }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 540px) {
+  .grid { padding-top: 2svh; }
+  .tile { aspect-ratio: auto; height: 76svh; }
+}
+@media (max-width: 600px) {
+  main:has(article) { padding-top: 34px; }
+  article { line-height: 1.5; }
+}
+@media (max-width: 365px) {
+  footer { font-size: 13px; }
+  nav { gap: 2.5vw; }
+}
+@media (prefers-reduced-motion: reduce) {
+  nav a, .contact a, .tile, .tile img { transition: none; }
+}

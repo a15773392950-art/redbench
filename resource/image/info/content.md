@@ -14,4 +14,4 @@ Awards include Award360˚, KTK Global Chinese Design Award, and others, and the 
 （1）注：此项目打破甲乙方的关系，设计师作为项目的合作者而非执行者参与。
 
 Undertaking design business: graphic design, book design, font design.
-We are sincerely recruiting all open projects in which "design serves as a participant," including social entrepreneurship projects, college student entrepreneurship projects, and more. We join projects with a cooperative mindset, and design fees can be reduced accordingly.
+We are sincerely recruiting all open projects in which “design serves as a participant,” including social entrepreneurship projects, college student entrepreneurship projects, and more. We join projects with a cooperative mindset, and design fees can be reduced accordingly.
