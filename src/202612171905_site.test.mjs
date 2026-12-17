@@ -184,3 +184,15 @@ test('each gallery item opens a self-contained page with working responsive asse
     }
   }
 });
+
+test('the release publishes the new site without old pages, source documents or full fonts', async () => {
+  const config = JSON.parse(await readFile('vercel.json', 'utf8'));
+  assert.equal(config.outputDirectory, 'dist');
+  assert.equal(config.buildCommand, 'npm run release');
+  assert.notEqual(config.git?.deploymentEnabled, false);
+  assert.notEqual(config.git?.deploymentEnabled?.main, false);
+  const files = await readdir(config.outputDirectory, {recursive: true});
+  for (const file of files) {
+    assert.doesNotMatch(file, /^(?:archive|resource|src|node_modules)(?:[\\/]|$)|\.(?:pdf|psd|ai|otf|ttf)$/i);
+  }
+});

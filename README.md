@@ -2,6 +2,8 @@
 
 [redbench.art](https://redbench.art/) 的独立源码。日常更新只需修改 [resource/image](resource/image) 或 [src](src)，提交并推送至 `main`。Vercel 安装依赖，运行 `npm run release`，自动生成作品清单和静态页面。只有通过测试的构建才会发布。构建产物、原始 PDF 和旧站不进入发布目录。
 
+在 GitHub Desktop 中选中 `redbench` 和 `main`，点击 `Commit to main` 后再点 `Push origin`。可在 [GitHub 提交记录](https://github.com/a15773392950-art/redbench/commits/main/) 查看每次发布的状态。
+
 ## 更新作品
 
 每件作品对应一个“序号 空格 作品名”文件夹。例如 [3 邮来邮去](resource/image/3%20邮来邮去)。序号控制排序，网址使用作品名。更换图片时请移除同名旧图，保留一个版本，避免 WebP 优先于新加入的 JPG 或 PNG。
