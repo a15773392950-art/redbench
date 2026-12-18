@@ -9,6 +9,7 @@ const text = file => readFile(join('dist', file), 'utf8');
 const json = async file => JSON.parse(await text(file));
 const html = route => text(join(route, 'index.html'));
 const exists = file => access(join('dist', file));
+const cities = ['changsha', 'zhuzhou'];
 const offline = async file => {
   await exists(file);
   await exists(file + '.local.js');
@@ -36,8 +37,6 @@ test('home is text-only, navigation and footer are shared', async () => {
     assert.equal(page.match(/aria-current="page"/g)?.length, 1);
     assert.ok(page.includes(`data-nav="${nav}" aria-current="page"`));
     assert.doesNotMatch(page, /class="archive"|四次进入旧版|portfolio\.redbench\.art/);
-    const places = page.match(/<div class="places">(.*?)<\/div>/)?.[1];
-    assert.equal(places?.replace(/<\/?span>/g, ''), 'Changsha, Hunan, China<br>Zhuzhou, Hunan, China');
     if (!route) {
       assert.match(page, /<main><\/main>/);
       assert.doesNotMatch(page, /<img|\/archive\/|\.webp|reader-/);
@@ -45,9 +44,52 @@ test('home is text-only, navigation and footer are shared', async () => {
   }
 });
 
+test('every footer links both cities but only the current city appears before WORK', async () => {
+  const { works } = await json('works.json');
+  for (const route of ['', 'work', 'info', ...works.map(w => w.href), ...cities]) {
+    const page = await html(route);
+    const places = page.match(/<div class="places">([\s\S]*?)<\/div>/)[1];
+    const links = [...places.matchAll(/<a href="([^"]+)">(.*?)<\/a>/g)];
+    assert.deepEqual(links.map(m => m[1]), cities);
+    assert.deepEqual(links.map(m => m[2].replace(/<\/?span>/g, '')), ['Changsha, Hunan, China', 'Zhuzhou, Hunan, China']);
+    const nav = page.match(/<nav\b[\s\S]*?<\/nav>/)[0];
+    const isCity = cities.includes(route);
+    assert.deepEqual([...nav.matchAll(/data-nav="([^"]+)"/g)].map(m => m[1]),
+      ['home', ...(isCity ? [route] : []), 'work', 'info']);
+    if (!isCity) continue;
+    assert.equal(nav.match(/aria-current="page"/g)?.length, 1);
+    assert.ok(nav.includes('data-nav="' + route + '" aria-current="page"'));
+    assert.ok(nav.includes('href="' + route + '"'));
+    assert.ok(nav.includes('>' + route.toUpperCase() + '</a>'));
+    const folder = join('resource/image/other', route + '(place)');
+    const photos = (await readdir(join(folder, 'photo'))).filter(file => /\.(webp|png|jpe?g|avif|gif)$/i.test(file));
+    assert.match(page, /class="copy">[\s\S]+lang="zh-CN"[\s\S]+lang="en"/);
+    const gallery = page.match(/<div class="photos">([\s\S]*?)<\/div>/)?.[1] || '';
+    assert.equal(gallery.match(/<img /g)?.length, photos.length);
+    assert.equal(gallery.match(/sizes="\(max-width: 1080px\) 92vw, 1000px"/g)?.length, photos.length);
+  }
+});
+
+test('coffee gallery images retain transparency while detail photos have a white backing', async () => {
+  const coffee = (await json('works.json')).works.find(w => w.name === '不工咖啡');
+  const grid = await html('work');
+  const tile = grid.split('class="tile" href="' + coffee.href + '"')[1].split('</a>')[0];
+  const detail = await html(coffee.href);
+  for (const [section, transparent] of [[tile, true], [detail, false]]) {
+    const sets = [...section.matchAll(/srcset="([^"]+)"/g)];
+    assert.equal(sets.length, transparent ? 2 : coffee.photos.length);
+    for (const [, set] of sets) {
+      for (const variant of set.split(', ')) {
+        const file = variant.split(' ')[0];
+        assert.equal((await sharp(join('dist', file)).metadata()).hasAlpha, transparent, file);
+      }
+    }
+  }
+});
+
 test('only the footer wordmark uses the embedded three-letter RBA Regular subset', async () => {
   const {works, info} = await json('works.json');
-  for (const file of ['', 'work', info.href, ...works.map(w => w.href)]) {
+  for (const file of ['', 'work', info.href, ...cities, ...works.map(w => w.href)]) {
     const page = await html(file);
     assert.equal(page.match(/class="signature"/g)?.length, 1, file);
     assert.match(page, /<footer>\s*<div class="signature" role="img" aria-label="RBA">RBA<\/div>/);
@@ -145,7 +187,7 @@ test('public links and canonical URLs use clean paths while preserving display n
   for (const work of works) {
     assert.equal(work.href, 'work/' + work.name.toLowerCase().replace(/\s+/gu, ''));
   }
-  for (const route of ['', 'work', info.href, ...works.map(w => w.href)]) {
+  for (const route of ['', 'work', info.href, ...cities, ...works.map(w => w.href)]) {
     const page = await html(route);
     const canonical = new URL(route, 'https://redbench.art/').href;
     assert.ok(page.includes(`rel="canonical" href="${canonical}"`));
@@ -209,7 +251,7 @@ test('each gallery item opens a self-contained page with working responsive asse
   const folders = (await readdir('resource/image')).filter(name => /^\d+\s/.test(name))
     .sort((a,b) => parseInt(b) - parseInt(a));
   assert.deepEqual(routes, folders.map(name => 'work/' + name.replace(/^\d+\s+/, '').replace(/\s+/gu, '').toLowerCase()));
-  for (const route of ['', 'work', 'info', ...routes]) {
+  for (const route of ['', 'work', 'info', ...cities, ...routes]) {
     const page = await html(route);
     assert.doesNotMatch(page, /\/archive\/|\/resource\/image\/|\.pdf"/i);
     const base = page.match(/<base href="([^"]+)"/)[1];

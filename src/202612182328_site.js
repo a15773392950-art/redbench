@@ -1,6 +1,6 @@
 // Local files need explicit filenames. HTTP links stay clean even without JavaScript.
 if (location.protocol === 'file:') {
-  for (const link of document.querySelectorAll('a[data-nav], a.tile')) {
+  for (const link of document.querySelectorAll('a[data-nav], .places a, a.tile')) {
     const route = link.getAttribute('href');
     link.href = route === './' ? 'index.html' : route + '/index.html';
   }

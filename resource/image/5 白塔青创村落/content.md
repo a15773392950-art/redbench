@@ -12,3 +12,7 @@ C：白塔青年创业村落
 AD: Anjie, Tong Longjun
 M: Liu Jingsha (Hunan Normal University)
 C: Baita Youth Entrepreneurship Village
+
+==获奖：==**2026 湖南师范大学李儒光奖 优秀奖**
+
+==Award: ==**2026 HNNU Li Ruguang Award Excellence Award**

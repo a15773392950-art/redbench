@@ -7,23 +7,24 @@ const readerFiles = [
   'scripts/paper-sound.js', 'vendor/paper-flipbook/renderer.js', 'vendor/paper-flipbook/LICENSE',
   ...[1, 2, 3].map(n => `resource/audio/book/page-turn-${n}.m4a`)
 ];
-import { hash, list, media } from './202612182257_media.mjs';
+import { hash, list, media } from './202612182328_media.mjs';
 import { siteFonts, localPayloads } from './202612172134_static.mjs';
 
 process.chdir(join(import.meta.dirname, '..'));
 const output = 'build/site';
 const root = 'resource/image';
 const { asset, project } = media(output);
-const template = await readFile('src/202612172209_layout.html', 'utf8');
+const template = await readFile('src/202612182328_layout.html', 'utf8');
 const brand = 'RedBencH(Anjie)';
+const cities = ['changsha', 'zhuzhou'];
 // The gallery spans 94.4vw. Images fill 94% of a mobile tile and 90% elsewhere.
 const cardSize = '(max-width: 768px) 88.74vw, (pointer: coarse) and (max-height: 540px) 88.74vw, 28.32vw';
 
 await rm(output, { recursive: true, force: true });
 await mkdir(join(output, 'assets'), { recursive: true });
-const style = await readFile('src/202612182257_site.css', 'utf8');
+const style = await readFile('src/202612182335_site.css', 'utf8');
 await copyFile('src/202612162218_local.js', join(output, 'local.js'));
-const js = await asset('site.js', await readFile('src/202612172209_site.js'));
+const js = await asset('site.js', await readFile('src/202612182328_site.js'));
 const favicon = await asset('favicon.png', await sharp('resource/favicon/202612170022_红色板凳.webp')
   .resize(140, 140)
   .extend({ top: 20, bottom: 20, left: 20, right: 20, background: '#ffffff' })
@@ -62,7 +63,10 @@ async function page(route, active, content = '', item = null) {
     `<link rel="stylesheet" href="${css}">`,
     `<script defer src="${js}"></script>`
   ].filter(Boolean).join('\n  ');
+  const cityNav = cities.includes(active)
+    ? `<a class="city" href="${active}" data-nav="${active}">${active.toUpperCase()}</a>` : '';
   const html = template.replace(/<title>.*?<\/title>/, () => `<title>${escape(title)}</title>`)
+    .replace('<!-- city navigation -->', cityNav)
     .replace(`data-nav="${active}"`, `data-nav="${active}" aria-current="page"`)
     .replace('<!-- assets -->', () => tags)
     .replace('<!-- content -->', () => content);
@@ -107,15 +111,25 @@ for (const folder of await list(root, true)) {
   if (!slug || slug === '.' || slug === '..' || /[?#%]/.test(slug)) throw new Error(`作品网址无效 ${folder}`);
   const route = 'work/' + slug;
   if (works.some(w => w.route === route)) throw new Error(`作品网址重复 ${folder} (/${route})`);
-  const background = match[2] === '不工咖啡' ? '#ffffff' : undefined;
-  const item = { id: match[1], name: match[2], route, ...await project(join(root, folder), {background}) };
+  const photoBackground = match[2] === '不工咖啡' ? '#ffffff' : undefined;
+  const item = { id: match[1], name: match[2], route, ...await project(join(root, folder), {photoBackground}) };
   works.push(item);
   console.log(folder, item.photos.length, 'media', item.book ? '+ reader' : '');
 }
 // Higher folder numbers are newer. Keep the grid and works.json in the same order.
 works.sort((a, b) => Number(b.id) - Number(a.id));
-const info = { name: 'INFO', ...await project(join(root, 'info'), {info:true}) };
-const items = [...works, info];
+const info = { name: 'INFO', ...await project(join(root, 'info'), {standalone: true}) };
+const places = [];
+for (const route of cities) {
+  const folder = route + '(place)';
+  // Zhuzhou's text file currently has the same name as its folder and no extension.
+  const content = await project(join(root, 'other', folder), {
+    standalone: true, contentFiles: [route + '.md', folder + '.md', folder]
+  });
+  if (!content.markdown.trim() && !content.photos.length) throw new Error(`城市页面缺少内容 ${folder}`);
+  places.push({ name: route.toUpperCase(), route, ...content });
+}
+const items = [...works, info, ...places];
 items.forEach(renderCopy);
 const fonts = await siteFonts(items, output, asset);
 const css = await asset('site.css', fonts.shared + '\n' + style);
@@ -123,6 +137,7 @@ for (const item of works) await page(item.route, 'work', await article(item), it
 await page('', 'home');
 await page('work', 'work', `<div class="grid">${works.map(tile).join('\n')}</div>`);
 await page('info', 'info', await article(info), info);
+for (const place of places) await page(place.route, place.route, await article(place), place);
 await localPayloads(output);
 
 // Export the same ordered data as the static pages. No runtime JSON fetch.

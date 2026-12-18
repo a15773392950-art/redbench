@@ -10,7 +10,7 @@ if (process.argv.includes('--watch')) {
   function rebuild() {
     if (building) { pending = true; return; }
     building = true;
-    const child = spawn(process.execPath, [join(import.meta.dirname, '202612182259_build.mjs')], {stdio:'inherit'});
+    const child = spawn(process.execPath, [join(import.meta.dirname, '202612182335_build.mjs')], {stdio:'inherit'});
     child.on('exit', code => {
       building = false;
       console.log(code ? '构建失败，预览保留上次成功的内容。' : '内容已更新，请刷新浏览器。');
@@ -38,7 +38,7 @@ const server = http.createServer(async (req, res) => {
     const path = decodeURIComponent(url.pathname);
     // Mirror the public URLs when previewing old bookmarks locally.
     const clean = path.replace(/\/index\.html$|\/$/, '').replace(/^\/work\/Brand Party$/, '/work/brandparty') || '/';
-    if (clean !== path && /^\/(?:work(?:\/[^/]+)?|info)?$/.test(clean)) {
+    if (clean !== path && /^\/(?:work(?:\/[^/]+)?|info|changsha|zhuzhou)?$/.test(clean)) {
       return finish(308, { Location: encodeURI(clean) + url.search });
     }
     let file = resolve(root, '.' + path);

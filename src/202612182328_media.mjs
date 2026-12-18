@@ -144,7 +144,7 @@ export function media(output) {
     return { url: await asset('book.json', JSON.stringify(manifest)), ratio: config.height / config.width };
   }
 
-  async function project(folder, {info = false, background} = {}) {
+  async function project(folder, {standalone = false, photoBackground, contentFiles = []} = {}) {
     const files = await list(folder);
     const pictures = pictureFiles(files);
     function find(role) {
@@ -154,26 +154,26 @@ export function media(output) {
       if (numbered.length > 1) throw new Error(`${folder} 有多个 ${role} 候选，请指定文件名`);
       return numbered[0];
     }
-    const content = ['content.md', 'content.txt', 'content'].find(f => files.includes(f));
+    const content = [...contentFiles, 'content.md', 'content.txt', 'content'].find(f => files.includes(f));
     const result = {
       markdown: content ? await readFile(join(folder, content), 'utf8') : '',
       photos: [], book: await book(folder)
     };
-    if (!info) {
+    if (!standalone) {
       const cover = find('cover'), title = find('title');
       if (!cover) throw new Error(`${folder} 缺少 cover 图片`);
-      result.cover = await picture(join(folder, cover), 'cover', background);
-      if (title) result.title = await picture(join(folder, title), 'title', background);
+      result.cover = await picture(join(folder, cover), 'cover');
+      if (title) result.title = await picture(join(folder, title), 'title');
       const sort = ['sort.md', 'sort.txt'].find(f => files.includes(f));
       result.sort = sort ? (await readFile(join(folder, sort), 'utf8')).trim() : '';
     }
     const contents = await list(join(folder, 'photo'));
     const photos = [...pictureFiles(contents), ...contents.filter(file => videos.test(file))]
       .sort(compare).map(file => join('photo', file));
-    if (info) photos.unshift(...pictures);
+    if (standalone) photos.unshift(...pictures);
     for (const file of photos) {
       const src = join(folder, file);
-      result.photos.push(videos.test(file) ? await video(src) : await picture(src, 'photo', background));
+      result.photos.push(videos.test(file) ? await video(src) : await picture(src, 'photo', photoBackground));
     }
     return result;
   }

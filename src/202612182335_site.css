@@ -62,6 +62,10 @@ nav a { pointer-events: auto; color: var(--muted); transition: color 140ms; }
 nav a:first-child { margin-right: auto; }
 nav a[aria-current], nav a:focus-visible { color: black; }
 nav span, footer span { color: var(--accent); }
+nav:has(.city) {
+  font-size: min(48px, (100vw - env(safe-area-inset-left) - env(safe-area-inset-right)) * .034);
+  gap: min(3%, 83px);
+}
 
 main { flex: 1 0 auto; }
 .grid {
@@ -94,7 +98,7 @@ main { flex: 1 0 auto; }
   nav a:hover { color: black; }
   .tile.ready:hover img:first-child { opacity: 0; }
   .tile.ready:hover img.alt { opacity: 1; }
-  .contact a:hover, .copy a:hover { color: var(--accent); }
+  footer a:hover, .copy a:hover { color: var(--accent); }
 }
 
 main:has(article) {
@@ -134,6 +138,8 @@ article :is(.inline-book-controls, .inline-foldout-handle, .inline-book-status) 
 article .inline-book-paper:focus-visible { outline: 1px solid var(--muted); outline-offset: 4px; }
 
 footer {
+  --signature-size: calc(192 * var(--unit));
+  --signature-offset: calc(10 * var(--unit));
   margin: 0 calc(var(--edge) - 1px) 0 var(--edge);
   overflow: clip;
   border-top: 1px solid;
@@ -150,20 +156,25 @@ footer {
 footer .signature {
   font-family: "RBA", serif !important;
   font-weight: 400;
-  font-size: min(192px, 100vw * 192 / 1512);
+  font-size: var(--signature-size);
   line-height: .93;
   height: 1em;
-  margin-top: calc(10 * var(--unit));
+  margin-top: var(--signature-offset);
   -webkit-user-select: none;
   user-select: none;
 }
-.contact, .places { padding-top: calc(30 * var(--unit)); }
-.contact a {
+/* Align the flat cap edges of R and E, including the leading of their different fonts. */
+.contact, .places {
+  padding-top: calc(var(--signature-offset) + .165 * var(--signature-size) - .25em);
+}
+footer a {
   display: block;
   width: fit-content;
+  transition: color 140ms;
+}
+.contact a {
   /* Align the ink of E and I, accounting for their shared Google Sans side bearing. */
   text-indent: -.084em;
-  transition: color 140ms;
 }
 
 /* Reapply after font shorthands on controls and the reader. */
@@ -183,16 +194,24 @@ article :is(.inline-book-controls, .inline-foldout-handle, .inline-book-status) 
   :root { --nav: 5vw; }
   nav { gap: 4vw; padding-top: 12px; }
   nav a { padding-block: 6px; }
+  nav:has(.city) {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    justify-content: space-between;
+    font-size: var(--nav);
+    gap: 0;
+  }
+  nav:has(.city) a:first-child { grid-column: 1 / -1; }
   footer {
-    grid-template-columns: max-content minmax(0, 1fr);
+    --signature-size: min(26vw, 140px);
+    --signature-offset: calc(-.06 * var(--signature-size));
+    grid-template-columns: minmax(0, 1fr);
     height: auto;
     padding-block: 14px 20px;
     font-size: clamp(12px, 3.14vw, 17px);
   }
-  footer .signature { font-size: min(26vw, 140px); margin-top: -.06em; }
-  .contact, .places { padding: 0; }
+  .contact, .places { padding-top: 0; line-height: max(24px, 1.25em); }
   .contact { white-space: normal; overflow-wrap: anywhere; }
-  .places { grid-column: 1 / -1; }
 }
 @media (max-width: 768px), (pointer: coarse) and (max-height: 540px) {
   .grid { grid-template-columns: minmax(0, 1fr); padding-top: 7vw; }
@@ -212,5 +231,5 @@ article :is(.inline-book-controls, .inline-foldout-handle, .inline-book-status) 
   nav { gap: 2.5vw; }
 }
 @media (prefers-reduced-motion: reduce) {
-  nav a, .contact a, .tile, .tile img { transition: none; }
+  nav a, footer a, .tile, .tile img { transition: none; }
 }
