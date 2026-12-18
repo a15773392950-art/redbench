@@ -37,22 +37,24 @@ export function media(output) {
 
   // Reuse a previous build only if the input, encoder and all options match.
   // No persistent cache of deleted projects or uncompressed intermediates.
-  async function webp(input, role, width, quality) {
-    const options = { quality, effort: 4, smartSubsample: true };
-    const key = hash(JSON.stringify([hash(input), width, options, sharp.versions]));
+  async function webp(input, role, width, quality, background) {
+    const options = quality === 'lossless' ? { lossless: true, effort: 4 }
+      : { quality, effort: 4, smartSubsample: true };
+    const key = hash(JSON.stringify([hash(input) + (background || ''), width, options, sharp.versions]));
     const file = `${key}-${role}.webp`;
     const dest = join(assets, file);
     try {
       await copyFile(join('dist/assets', file), dest);
     } catch (error) {
       if (error.code !== 'ENOENT') throw error;
-      await sharp(input, { animated: true }).autoOrient().resize({width, withoutEnlargement: true})
-        .webp(options).toFile(dest);
+      const image = sharp(input, { animated: true }).autoOrient().resize({width, withoutEnlargement: true});
+      if (background) image.flatten({background});
+      await image.webp(options).toFile(dest);
     }
     return 'assets/' + file;
   }
 
-  async function picture(file, role) {
+  async function picture(file, role, matte) {
     const input = await readFile(file);
     const info = await sharp(input, { animated: true }).metadata();
     const width = info.autoOrient?.width ?? info.width;
@@ -61,10 +63,11 @@ export function media(output) {
     const sizes = isPhoto ? [720, 1200, 2000] : [384, 768, 1152];
     const widths = [...new Set(sizes.map(size => Math.min(size, width)))];
     const variants = [];
+    const background = info.hasAlpha ? matte : undefined;
     for (const target of widths) {
       const original = target === width && info.format === 'webp' && !info.orientation;
-      const url = original ? await asset(role + '.webp', input)
-        : await webp(input, role, target, isPhoto ? 86 : 89);
+      const url = original && !background ? await asset(role + '.webp', input)
+        : await webp(input, role, target, original ? 'lossless' : isPhoto ? 86 : 89, background);
       variants.push({ width: target, url });
     }
     return { width, height, url: variants.at(-1).url,
@@ -141,7 +144,7 @@ export function media(output) {
     return { url: await asset('book.json', JSON.stringify(manifest)), ratio: config.height / config.width };
   }
 
-  async function project(folder, info = false) {
+  async function project(folder, {info = false, background} = {}) {
     const files = await list(folder);
     const pictures = pictureFiles(files);
     function find(role) {
@@ -159,8 +162,8 @@ export function media(output) {
     if (!info) {
       const cover = find('cover'), title = find('title');
       if (!cover) throw new Error(`${folder} 缺少 cover 图片`);
-      result.cover = await picture(join(folder, cover), 'cover');
-      if (title) result.title = await picture(join(folder, title), 'title');
+      result.cover = await picture(join(folder, cover), 'cover', background);
+      if (title) result.title = await picture(join(folder, title), 'title', background);
       const sort = ['sort.md', 'sort.txt'].find(f => files.includes(f));
       result.sort = sort ? (await readFile(join(folder, sort), 'utf8')).trim() : '';
     }
@@ -170,7 +173,7 @@ export function media(output) {
     if (info) photos.unshift(...pictures);
     for (const file of photos) {
       const src = join(folder, file);
-      result.photos.push(videos.test(file) ? await video(src) : await picture(src, 'photo'));
+      result.photos.push(videos.test(file) ? await video(src) : await picture(src, 'photo', background));
     }
     return result;
   }

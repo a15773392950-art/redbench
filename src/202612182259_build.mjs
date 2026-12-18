@@ -7,7 +7,7 @@ const readerFiles = [
   'scripts/paper-sound.js', 'vendor/paper-flipbook/renderer.js', 'vendor/paper-flipbook/LICENSE',
   ...[1, 2, 3].map(n => `resource/audio/book/page-turn-${n}.m4a`)
 ];
-import { hash, list, media } from './202612171852_media.mjs';
+import { hash, list, media } from './202612182257_media.mjs';
 import { siteFonts, localPayloads } from './202612172134_static.mjs';
 
 process.chdir(join(import.meta.dirname, '..'));
@@ -21,7 +21,7 @@ const cardSize = '(max-width: 768px) 88.74vw, (pointer: coarse) and (max-height:
 
 await rm(output, { recursive: true, force: true });
 await mkdir(join(output, 'assets'), { recursive: true });
-const style = await readFile('src/202612172201_site.css', 'utf8');
+const style = await readFile('src/202612182257_site.css', 'utf8');
 await copyFile('src/202612162218_local.js', join(output, 'local.js'));
 const js = await asset('site.js', await readFile('src/202612172209_site.js'));
 const favicon = await asset('favicon.png', await sharp('resource/favicon/202612170022_红色板凳.webp')
@@ -107,13 +107,14 @@ for (const folder of await list(root, true)) {
   if (!slug || slug === '.' || slug === '..' || /[?#%]/.test(slug)) throw new Error(`作品网址无效 ${folder}`);
   const route = 'work/' + slug;
   if (works.some(w => w.route === route)) throw new Error(`作品网址重复 ${folder} (/${route})`);
-  const item = { id: match[1], name: match[2], route, ...await project(join(root, folder)) };
+  const background = match[2] === '不工咖啡' ? '#ffffff' : undefined;
+  const item = { id: match[1], name: match[2], route, ...await project(join(root, folder), {background}) };
   works.push(item);
   console.log(folder, item.photos.length, 'media', item.book ? '+ reader' : '');
 }
 // Higher folder numbers are newer. Keep the grid and works.json in the same order.
 works.sort((a, b) => Number(b.id) - Number(a.id));
-const info = { name: 'INFO', ...await project(join(root, 'info'), true) };
+const info = { name: 'INFO', ...await project(join(root, 'info'), {info:true}) };
 const items = [...works, info];
 items.forEach(renderCopy);
 const fonts = await siteFonts(items, output, asset);
