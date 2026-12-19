@@ -7,11 +7,13 @@
 
 AD：安杰
 M：麦石（何翩翩与麦石工作室）
+P：安杰、陈宣琪、汤嘉诚
 
 AD: An Jie
 M: Max Harvey (Studio Pianpian He & Max Harvey)
+P: An Jie, Chen Xuanqi, Tang Jiacheng
 
-==获奖：==**2026 Award360˚入围**
+==获奖：==**2026 Award360˚入围**（封面封底海报）
 **2026 湖南师范大学李儒光奖 一等奖**
 
 

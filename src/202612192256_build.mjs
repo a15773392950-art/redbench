@@ -15,7 +15,7 @@ process.chdir(join(import.meta.dirname, '..'));
 const output = 'build/site';
 const root = 'resource/image';
 const { asset, project } = media(output);
-const template = await readFile('src/202612192206_layout.html', 'utf8');
+const template = await readFile('src/202612192256_layout.html', 'utf8');
 const brand = 'RedBencH(Anjie)';
 const cities = ['changsha', 'zhuzhou'];
 // The gallery spans 94.4vw. Images fill 94% of a mobile tile and 90% elsewhere.
