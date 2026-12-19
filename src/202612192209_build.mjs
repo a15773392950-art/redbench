@@ -7,14 +7,15 @@ const readerFiles = [
   'scripts/paper-sound.js', 'vendor/paper-flipbook/renderer.js', 'vendor/paper-flipbook/LICENSE',
   ...[1, 2, 3].map(n => `resource/audio/book/page-turn-${n}.m4a`)
 ];
-import { hash, list, media } from './202612182328_media.mjs';
+import { hash, list, media } from './202612192206_media.mjs';
+import { groupInfoPhotos, infoLayout } from './202612192202_info.mjs';
 import { siteFonts, localPayloads } from './202612172134_static.mjs';
 
 process.chdir(join(import.meta.dirname, '..'));
 const output = 'build/site';
 const root = 'resource/image';
 const { asset, project } = media(output);
-const template = await readFile('src/202612182328_layout.html', 'utf8');
+const template = await readFile('src/202612192206_layout.html', 'utf8');
 const brand = 'RedBencH(Anjie)';
 const cities = ['changsha', 'zhuzhou'];
 // The gallery spans 94.4vw. Images fill 94% of a mobile tile and 90% elsewhere.
@@ -22,9 +23,9 @@ const cardSize = '(max-width: 768px) 88.74vw, (pointer: coarse) and (max-height:
 
 await rm(output, { recursive: true, force: true });
 await mkdir(join(output, 'assets'), { recursive: true });
-const style = await readFile('src/202612182335_site.css', 'utf8');
+const style = await readFile('src/202612192206_site.css', 'utf8');
 await copyFile('src/202612162218_local.js', join(output, 'local.js'));
-const js = await asset('site.js', await readFile('src/202612182328_site.js'));
+const js = await asset('site.js', await readFile('src/202612192209_site.js'));
 const favicon = await asset('favicon.png', await sharp('resource/favicon/202612170022_红色板凳.webp')
   .resize(140, 140)
   .extend({ top: 20, bottom: 20, left: 20, right: 20, background: '#ffffff' })
@@ -63,10 +64,7 @@ async function page(route, active, content = '', item = null) {
     `<link rel="stylesheet" href="${css}">`,
     `<script defer src="${js}"></script>`
   ].filter(Boolean).join('\n  ');
-  const cityNav = cities.includes(active)
-    ? `<a class="city" href="${active}" data-nav="${active}">${active.toUpperCase()}</a>` : '';
   const html = template.replace(/<title>.*?<\/title>/, () => `<title>${escape(title)}</title>`)
-    .replace('<!-- city navigation -->', cityNav)
     .replace(`data-nav="${active}"`, `data-nav="${active}" aria-current="page"`)
     .replace('<!-- assets -->', () => tags)
     .replace('<!-- content -->', () => content);
@@ -84,8 +82,7 @@ function tile(item, i) {
   return `<a class="tile" href="${escape(item.route)}" target="_blank" rel="noopener" aria-description="在新标签页打开">${cover}${title}</a>`;
 }
 
-async function article(item) {
-  const { copy } = item;
+function articlePhotos(item) {
   const photos = item.photos.map((photo, i) => {
     const label = `${item.name} · ${i+1}`;
     if (photo.type === 'video') {
@@ -93,11 +90,35 @@ async function article(item) {
     }
     return image(photo, label, '(max-width: 1080px) 92vw, 1000px', 'loading="lazy"');
   }).join('\n');
+  return photos && `<div class="photos">${photos}</div>`;
+}
+
+function infoGallery(groups) {
+  if (!groups.length) return '';
+  let index = 0;
+  const cells = infoLayout(groups).map(({ style, frames }) => {
+    const pictures = frames.map(({ photo, style }) => {
+      const label = `INFO · ${++index}`;
+      if (photo.type === 'video') {
+        return `<video style="${style}" controls playsinline preload="metadata" aria-label="${label}" src="${photo.url}"></video>`;
+      }
+      const thumb = image(photo, label, 'auto, (max-width: 600px) 46vw, (max-width: 1000px) 32vw, 24vw', 'loading="lazy"');
+      return `<button type="button" style="${style}" aria-label="放大照片 ${index}" aria-haspopup="dialog">${thumb}</button>`;
+    }).join('\n');
+    return `<figure style="${style}">${pictures}</figure>`;
+  });
+  return `<div class="info-gallery">${cells.join('\n')}</div>
+    <dialog class="info-viewer" aria-label="照片预览" autofocus><button type="button" aria-label="关闭预览">×</button></dialog>`;
+}
+
+async function article(item) {
+  const { copy } = item;
+  const photos = item.groups ? infoGallery(item.groups) : articlePhotos(item);
   const book = item.book ? `<section data-manifest="${item.book.url}" data-title="${escape(item.name)}"
     data-engine="${await readerPath()}" style="--ratio:${item.book.ratio}"></section>` : '';
   return `<article aria-label="${escape(item.name)}">
     ${copy ? `<div class="copy">${copy}</div>` : ''}
-    ${photos ? `<div class="photos">${photos}</div>` : ''}
+    ${photos}
     ${book}
     ${copy || photos || book ? '' : '<p class="placeholder">Coming soon</p>'}
   </article>`;
@@ -119,6 +140,8 @@ for (const folder of await list(root, true)) {
 // Higher folder numbers are newer. Keep the grid and works.json in the same order.
 works.sort((a, b) => Number(b.id) - Number(a.id));
 const info = { name: 'INFO', ...await project(join(root, 'info'), {standalone: true}) };
+info.groups = groupInfoPhotos(info.photos);
+info.photos = info.groups.flatMap(group => group.photos);
 const places = [];
 for (const route of cities) {
   const folder = route + '(place)';
@@ -148,6 +171,7 @@ function catalogEntry(item) {
     cover: item.cover?.url, title: item.title?.url,
     content: item.markdown,
     photos: item.photos.map(photo => photo.url),
+    photoGroups: item.groups?.map(({ slot, photos }) => ({ slot, photos: photos.map(photo => photo.url) })),
     book: item.book?.url
   };
 }

@@ -14,7 +14,7 @@ WORK 在桌面端显示三列，在手机端显示一列。手机端详情页保
 - `content.md` 写正文，`**文字**` 表示加重，`==文字==` 使用网站主题红，`==**文字**==` 同时标红和加重。`sort.md` 写分类。
 - `photo/` 放照片或视频，按文件名中的数字排序。支持 WebP、PNG、JPG、AVIF 和 GIF。上传已压缩的 H.264 视频时使用 `6.web.mp4` 这样的文件名，以便直接使用。
 - `book/pages/` 可选，按序号放置单页图片。特殊折页请保留对应的 `book.json`。翻页组件及授权信息在 [reader](reader)。
-- [info](resource/image/info) 存放个人介绍及照片。
+- [info](resource/image/info) 存放个人介绍。[info/photo](resource/image/info/photo) 里的照片按第一个数字分格，第二个数字决定叠放顺序。例如 `1 1.jpg` 叠在 `1 2.jpg` 的右下角，`2.jpg` 单独占第二格。只有 INFO 照片可以点开放大。
 
 这是公开仓库，提交前请检查 GitHub Desktop 中的文件清单。仅提交可以公开的素材。
 

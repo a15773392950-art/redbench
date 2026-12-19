@@ -4,6 +4,7 @@ import { access, readFile, readdir } from 'node:fs/promises';
 import { dirname, join, normalize } from 'node:path';
 import sharp from 'sharp';
 import subsetFont from 'subset-font';
+import { groupInfoPhotos } from './202612192202_info.mjs';
 
 const text = file => readFile(join('dist', file), 'utf8');
 const json = async file => JSON.parse(await text(file));
@@ -44,7 +45,7 @@ test('home is text-only, navigation and footer are shared', async () => {
   }
 });
 
-test('every footer links both cities but only the current city appears before WORK', async () => {
+test('cities are linked in the footer only and keep their single-column photos', async () => {
   const { works } = await json('works.json');
   for (const route of ['', 'work', 'info', ...works.map(w => w.href), ...cities]) {
     const page = await html(route);
@@ -53,14 +54,10 @@ test('every footer links both cities but only the current city appears before WO
     assert.deepEqual(links.map(m => m[1]), cities);
     assert.deepEqual(links.map(m => m[2].replace(/<\/?span>/g, '')), ['Changsha, Hunan, China', 'Zhuzhou, Hunan, China']);
     const nav = page.match(/<nav\b[\s\S]*?<\/nav>/)[0];
-    const isCity = cities.includes(route);
-    assert.deepEqual([...nav.matchAll(/data-nav="([^"]+)"/g)].map(m => m[1]),
-      ['home', ...(isCity ? [route] : []), 'work', 'info']);
-    if (!isCity) continue;
-    assert.equal(nav.match(/aria-current="page"/g)?.length, 1);
-    assert.ok(nav.includes('data-nav="' + route + '" aria-current="page"'));
-    assert.ok(nav.includes('href="' + route + '"'));
-    assert.ok(nav.includes('>' + route.toUpperCase() + '</a>'));
+    assert.deepEqual([...nav.matchAll(/data-nav="([^"]+)"/g)].map(m => m[1]), ['home', 'work', 'info']);
+    assert.doesNotMatch(nav, /changsha|zhuzhou/i);
+    if (!cities.includes(route)) continue;
+    assert.doesNotMatch(nav, /aria-current/);
     const folder = join('resource/image/other', route + '(place)');
     const photos = (await readdir(join(folder, 'photo'))).filter(file => /\.(webp|png|jpe?g|avif|gif)$/i.test(file));
     assert.match(page, /class="copy">[\s\S]+lang="zh-CN"[\s\S]+lang="en"/);
@@ -221,6 +218,35 @@ test('only pages with strong text load distinct 900 faces for both scripts', asy
   }
 });
 
+test('INFO groups numbered files by slot, then numeric position, keeping other files separate', () => {
+  const files = ['10.jpg', '1 10.jpg', '2 1.png', '1  2.webp', '1.jpg', 'note.jpg', 'other.jpg'];
+  const groups = groupInfoPhotos(files.map(filename => ({ filename })));
+  assert.deepEqual(groups.map(group => group.slot), [1, 2, 10, null, null]);
+  assert.deepEqual(groups.map(group => group.photos.map(photo => photo.filename)), [
+    ['1.jpg', '1  2.webp', '1 10.jpg'], ['2 1.png'], ['10.jpg'], ['note.jpg'], ['other.jpg']
+  ]);
+});
+
+test('only INFO exposes the image viewer and each cell follows the catalog stacking order', async () => {
+  const { works, info } = await json('works.json');
+  for (const route of ['', 'work', ...cities, ...works.map(w => w.href)]) {
+    assert.doesNotMatch(await html(route), /info-gallery|info-viewer|aria-haspopup="dialog"/);
+  }
+  const page = await html('info');
+  assert.deepEqual(info.photoGroups.flatMap(group => group.photos), info.photos);
+  if (!info.photos.length) return;
+  assert.match(page, /<dialog class="info-viewer"/);
+  const gallery = page.match(/<div class="info-gallery">([\s\S]*?)<\/div>/)[1];
+  const cells = [...gallery.matchAll(/<figure [^>]*>([\s\S]*?)<\/figure>/g)];
+  assert.equal(cells.length, info.photoGroups.length);
+  for (const [i, [, cell]] of cells.entries()) {
+    const { photos } = info.photoGroups[i];
+    assert.deepEqual([...cell.matchAll(/\ssrc="([^"]+)"/g)].map(m => m[1]), photos);
+    const buttons = [...cell.matchAll(/<button [^>]*z-index:(\d+)"[^>]*aria-haspopup="dialog"><img /g)];
+    assert.deepEqual(buttons.map(m => Number(m[1])), photos.filter(url => url.endsWith('.webp')).map((_, j) => photos.length - j));
+  }
+});
+
 test('works.json matches the published gallery, including ordered video and INFO assets', async () => {
   const { works, info } = await json('works.json');
   const grid = await html('work');
@@ -235,7 +261,7 @@ test('works.json matches the published gallery, including ordered video and INFO
       assert.ok(grid.includes(`src="${item.cover}"`));
       if (item.title) assert.ok(grid.includes(`src="${item.title}"`));
     }
-    const gallery = page.match(/<div class="photos">([\s\S]*?)<\/div>/)?.[1] || '';
+    const gallery = page.match(/<div class="(?:photos|info-gallery)">([\s\S]*?)<\/div>/)?.[1] || '';
     assert.deepEqual([...gallery.matchAll(/\ssrc="([^"]+)"/g)].map(m => m[1]), item.photos);
     for (const asset of [item.cover, item.title, ...item.photos].filter(Boolean)) {
       assert.match(asset, /^assets\/[\w-]+\.(webp|mp4)$/);

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { copyFile, readFile, readdir, writeFile } from 'node:fs/promises';
-import { join, extname } from 'node:path';
+import { basename, join, extname } from 'node:path';
 import sharp from 'sharp';
 
 export const hash = data => createHash('sha256').update(data).digest('hex').slice(0, 16);
@@ -173,7 +173,8 @@ export function media(output) {
     if (standalone) photos.unshift(...pictures);
     for (const file of photos) {
       const src = join(folder, file);
-      result.photos.push(videos.test(file) ? await video(src) : await picture(src, 'photo', photoBackground));
+      const photo = videos.test(file) ? await video(src) : await picture(src, 'photo', photoBackground);
+      result.photos.push({ ...photo, filename: basename(file) });
     }
     return result;
   }

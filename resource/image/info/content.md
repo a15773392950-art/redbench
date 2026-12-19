@@ -9,9 +9,8 @@ RedBencH is a multidisciplinary designer whose work spans key visual design, typ
 Based in Changsha, frequently traveling between Hangzhou, Shanghai, and other places.
 Awards include Award360˚, KTK Global Chinese Design Award, and others, and the designer is continuing to move toward higher awards.
 
-承接设计业务：平面设计、书籍设计、字体设计。
-诚招社会创业、大学生创业项目等一切“**设计作为参与者**（1）”的开放项目，设计费可以相应进行减免。
-（1）注：此项目打破甲乙方的关系，设计师作为项目的合作者而非执行者参与。
+承接设计业务：平面设计（品牌、海报）、书籍设计、字体设计。
+在某些关于音乐、公益、社会发展的**长期合作**项目中，设计费可以减免40%-100%。
 
-Undertaking design business: graphic design, book design, font design.
-We are sincerely recruiting all open projects in which “design serves as a participant,” including social entrepreneurship projects, college student entrepreneurship projects, and more. We join projects with a cooperative mindset, and design fees can be reduced accordingly.
+Undertaking design business: graphic design (branding, posters), book design, typeface design.
+In certain **long-term collaborative** projects related to music, public welfare, and social development, design fees can be reduced by 40%-100%.

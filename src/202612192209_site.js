@@ -29,6 +29,35 @@ for (const tile of document.querySelectorAll('.tile:has(template)')) {
   }
 }
 
+const gallery = document.querySelector('.info-gallery');
+if (gallery) {
+  const viewer = document.querySelector('.info-viewer');
+  gallery.addEventListener('click', event => {
+    const thumb = event.target.closest('button')?.querySelector('img');
+    if (!thumb) return;
+    // Show the cached thumbnail immediately. A late load can only replace its
+    // own thumbnail, even if the viewer was closed and reopened meanwhile.
+    const preview = new Image();
+    preview.decoding = 'sync';
+    preview.alt = thumb.alt;
+    preview.src = thumb.currentSrc || thumb.src;
+    viewer.querySelector('img')?.remove();
+    viewer.append(preview);
+    viewer.showModal();
+    const full = new Image();
+    full.alt = thumb.alt;
+    full.decoding = 'sync';
+    full.src = thumb.src;
+    full.decode().then(() => preview.replaceWith(full)).catch(() => {
+      // Keep the preview available if the larger file is unavailable.
+    });
+  });
+  viewer.addEventListener('click', () => viewer.close());
+  viewer.addEventListener('close', () => {
+    if (!viewer.open) viewer.querySelector('img')?.remove();
+  });
+}
+
 const reader = document.querySelector('[data-manifest]');
 if (reader) {
   // A hidden mobile reader has no layout box. Observe it in case the viewport widens.

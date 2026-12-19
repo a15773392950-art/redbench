@@ -9,3 +9,7 @@ M：林书帆（湖南师范大学）
 
 AD: An Jie
 M: Lin Shufan (Hunan Normal University)
+
+*本项目与**Axy设计工作室**合作出品
+
+*This project is produced in collaboration with **Axy Design Studio**.
