@@ -17,6 +17,7 @@ const root = 'resource/image';
 const { asset, project } = media(output);
 const template = await readFile('src/202612192256_layout.html', 'utf8');
 const brand = 'RedBencH(Anjie)';
+const siteURL = 'https://redbench.art/';
 const cities = ['changsha', 'zhuzhou'];
 // The gallery spans 94.4vw. Images fill 94% of a mobile tile and 90% elsewhere.
 const cardSize = '(max-width: 768px) 88.74vw, (pointer: coarse) and (max-height: 540px) 88.74vw, 28.32vw';
@@ -26,6 +27,7 @@ await mkdir(join(output, 'assets'), { recursive: true });
 const style = await readFile('src/202612192206_site.css', 'utf8');
 await copyFile('src/202612162218_local.js', join(output, 'local.js'));
 const js = await asset('site.js', await readFile('src/202612192209_site.js'));
+const workPreview = await asset('work.png', await readFile('resource/social/202612192303_work.png'));
 const favicon = await asset('favicon.png', await sharp('resource/favicon/202612170022_红色板凳.webp')
   .resize(140, 140)
   .extend({ top: 20, bottom: 20, left: 20, right: 20, background: '#ffffff' })
@@ -48,15 +50,26 @@ async function readerPath() {
 async function page(route, active, content = '', item = null) {
   const title = [item?.name || (active !== 'home' ? active.toUpperCase() : ''), brand].filter(Boolean).join(' | ');
   const description = item?.description || '安杰的设计作品集';
-  const canonical = new URL(route, 'https://redbench.art/').href;
+  const canonical = new URL(route, siteURL).href;
+  const imageURL = new URL(item?.cover?.url ?? workPreview, siteURL).href;
+  const imageAlt = item?.cover ? item.name + '作品封面' : 'RedBencH(Anjie) 的 WORK 页面截图，三列排列的设计作品';
   const tags = [
     `<base href="${route ? '../'.repeat(route.split('/').length) : './'}">`,
     `<link rel="canonical" href="${escape(canonical)}">`,
+    '<meta property="og:type" content="website">',
     `<meta property="og:url" content="${escape(canonical)}">`,
     `<meta name="description" content="${escape(description)}">`,
     `<meta property="og:title" content="${escape(title)}">`,
     `<meta property="og:description" content="${escape(description)}">`,
-    item?.cover && `<meta property="og:image" content="https://redbench.art/${item.cover.url}">`,
+    `<meta property="og:image" content="${escape(imageURL)}">`,
+    `<meta property="og:image:alt" content="${escape(imageAlt)}">`,
+    !item?.cover && '<meta property="og:image:width" content="1200">',
+    !item?.cover && '<meta property="og:image:height" content="600">',
+    '<meta name="twitter:card" content="summary_large_image">',
+    `<meta name="twitter:title" content="${escape(title)}">`,
+    `<meta name="twitter:description" content="${escape(description)}">`,
+    `<meta name="twitter:image" content="${escape(imageURL)}">`,
+    `<meta name="twitter:image:alt" content="${escape(imageAlt)}">`,
     `<link rel="icon" type="image/png" sizes="180x180" href="${favicon}">`,
     `<link rel="apple-touch-icon" href="${favicon}">`,
     item && `<link rel="stylesheet" href="${fonts.chinese}">`,

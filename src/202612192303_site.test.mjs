@@ -45,6 +45,25 @@ test('home is text-only, navigation and footer are shared', async () => {
   }
 });
 
+test('X cards use the WORK screenshot by default and retain individual project covers', async () => {
+  const { works } = await json('works.json');
+  const preview = (await html('')).match(/name="twitter:image" content="([^"]+)"/)[1];
+  assert.match(preview, /^https:\/\/redbench\.art\/assets\/[a-f0-9]+-work\.png$/);
+  const bytes = await readFile(join('dist', new URL(preview).pathname));
+  const { width, height, format } = await sharp(bytes).metadata();
+  assert.deepEqual([width, height, format], [1200, 600, 'png']);
+  assert.ok(bytes.length < 5_000_000);
+  for (const route of ['', 'work', 'info', ...cities, ...works.map(w => w.href)]) {
+    const head = (await html(route)).split('</head>')[0];
+    const cover = works.find(w => w.href === route)?.cover;
+    const expected = cover ? new URL(cover, 'https://redbench.art/').href : preview;
+    assert.ok(head.includes('name="twitter:card" content="summary_large_image"'), route);
+    assert.ok(head.includes(`name="twitter:image" content="${expected}"`), route);
+    assert.ok(head.includes(`property="og:image" content="${expected}"`), route);
+    assert.match(head, /name="twitter:image:alt" content="[^"]+"/);
+  }
+});
+
 test('cities are linked in the footer only and keep their single-column photos', async () => {
   const { works } = await json('works.json');
   for (const route of ['', 'work', 'info', ...works.map(w => w.href), ...cities]) {
