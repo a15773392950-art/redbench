@@ -15,7 +15,7 @@ process.chdir(join(import.meta.dirname, '..'));
 const output = 'build/site';
 const root = 'resource/image';
 const { asset, project } = media(output);
-const template = await readFile('src/202612192256_layout.html', 'utf8');
+const template = await readFile('src/202612201849_layout.html', 'utf8');
 const brand = 'RedBencH(Anjie)';
 const siteURL = 'https://redbench.art/';
 const cities = ['changsha', 'zhuzhou'];
@@ -27,7 +27,7 @@ await mkdir(join(output, 'assets'), { recursive: true });
 const style = await readFile('src/202612192206_site.css', 'utf8');
 await copyFile('src/202612162218_local.js', join(output, 'local.js'));
 const js = await asset('site.js', await readFile('src/202612192209_site.js'));
-const workPreview = await asset('work.png', await readFile('resource/social/202612192303_work.png'));
+const workPreview = await asset('work.png', await readFile('resource/social/202612201849_works.png'));
 const favicon = await asset('favicon.png', await sharp('resource/favicon/202612170022_红色板凳.webp')
   .resize(140, 140)
   .extend({ top: 20, bottom: 20, left: 20, right: 20, background: '#ffffff' })
@@ -48,11 +48,11 @@ async function readerPath() {
 }
 
 async function page(route, active, content = '', item = null) {
-  const title = [item?.name || (active !== 'home' ? active.toUpperCase() : ''), brand].filter(Boolean).join(' | ');
+  const title = [item?.name ?? (route === 'work' ? 'WORKS' : ''), brand].filter(Boolean).join(' | ');
   const description = item?.description || '安杰的设计作品集';
   const canonical = new URL(route, siteURL).href;
   const imageURL = new URL(item?.cover?.url ?? workPreview, siteURL).href;
-  const imageAlt = item?.cover ? item.name + '作品封面' : 'RedBencH(Anjie) 的 WORK 页面截图，三列排列的设计作品';
+  const imageAlt = item?.cover ? item.name + '作品封面' : 'RedBencH(Anjie) 的 WORKS 页面截图，三列排列的设计作品';
   const tags = [
     `<base href="${route ? '../'.repeat(route.split('/').length) : './'}">`,
     `<link rel="canonical" href="${escape(canonical)}">`,
