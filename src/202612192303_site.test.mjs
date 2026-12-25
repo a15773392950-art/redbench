@@ -118,11 +118,29 @@ test('only the footer wordmark uses the embedded three-letter RBA Regular subset
   const encoded = css.match(/font-family:"RBA";font-style:normal;font-weight:400;[^}]*base64,([^"]+)/)?.[1];
   assert.ok(encoded);
   const font = Buffer.from(encoded, 'base64');
-  assert.deepEqual(font, await readFile('resource/fonts/202612172134_RBA-Regular.woff2'));
-  // Compare the character subsets after decoding. Re-encoding strips the color tables.
+  assert.deepEqual(font, await readFile('resource/fonts/202612251223_RBA-Regular.woff2'));
+  // The published subset contains exactly the three wordmark glyphs and keeps their kerning.
   const sfnt = await subsetFont(font, undefined, { targetFormat:'sfnt', keepAllGlyphs:true });
   assert.deepEqual(sfnt, await subsetFont(font, 'RBA', { targetFormat:'sfnt' }));
   assert.ok(sfnt.includes('GPOS') && sfnt.includes('kern'));
+  // hb-subset drops COLR/CPAL in the sfnt output above, so decode the raw
+  // WOFF2 to confirm the published file keeps the red R/B color glyphs.
+  assert.equal(font.toString('latin1', 0, 4), 'wOF2');
+  const {convert} = await import('fontverter');
+  const decoded = await convert(font, 'sfnt', 'woff2');
+  const table = tag => {
+    for (let i = 0; i < decoded.readUInt16BE(4); i++) {
+      const entry = 12 + i * 16;
+      if (decoded.toString('latin1', entry, entry + 4) === tag) return decoded.readUInt32BE(entry + 8);
+    }
+    throw new Error(`missing ${tag} table`);
+  };
+  const colr = table('COLR');
+  const cpal = table('CPAL');
+  assert.equal(decoded.readUInt16BE(colr), 0, 'COLR v0');
+  assert.equal(decoded.readUInt16BE(colr + 2), 2, 'R and B have color layers');
+  assert.equal(decoded.readUInt16BE(cpal), 0, 'CPAL v0');
+  assert.equal(decoded.readUInt32BE(cpal + decoded.readUInt32BE(cpal + 8)), 0x0000ffff, 'palette is pure red');
 });
 
 test('published Google Sans faces retain kerning and optical sizing', async () => {

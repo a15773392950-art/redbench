@@ -42,11 +42,13 @@ export async function siteFonts(items, output, asset) {
       face('Google Sans 18', weight, await subsetFont(google, text, {...options, variationAxes:{...axes, opsz:18}}))
     ].join('\n');
   }
+  // The footer wordmark is the only place using RBA Regular, so ship just its three glyphs.
+  // The subset keeps COLR/CPAL: R and B are red, while A takes the page's black text color.
+  // Shape all three letters together: splitting the text breaks B/A kerning in WebKit.
+  // Use the font's hhea baseline, since its OS/2 ascender differs by 0.2em.
   const shared = [
     await latin(700),
-    // Keep the COLR/CPAL layers for red R and B. Splitting the text breaks B/A kerning in WebKit.
-    // Use the font's hhea baseline, since its OS/2 ascender differs by 0.2em.
-    face('RBA', 400, await readFile('resource/fonts/202612172134_RBA-Regular.woff2'),
+    face('RBA', 400, await readFile('resource/fonts/202612251223_RBA-Regular.woff2'),
       'ascent-override:100%;descent-override:20%;line-gap-override:0%;')
   ].join('\n');
   const text = items.map(item => item.name + item.copy).join('') +
