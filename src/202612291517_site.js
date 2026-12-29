@@ -60,14 +60,27 @@ if (gallery) {
 
 const reader = document.querySelector('[data-manifest]');
 if (reader) {
+  const rootMargin = navigator.connection?.saveData ? '350px 0px' : '1200px 0px';
   // A hidden mobile reader has no layout box. Observe it in case the viewport widens.
   const observer = new IntersectionObserver(([entry]) => {
     if (!entry.isIntersecting || !reader.getClientRects().length) return;
     observer.disconnect();
     const base = reader.dataset.engine + '/scripts/';
     const files = ['inline-book.css', 'paper-sound.js', 'inline-foldout.js', 'inline-book.js'].map(file => base + file);
-    if (location.protocol === 'file:') files.push('local.js');
-    Promise.all(files.map(url => new Promise((resolve, reject) => {
+    const offline = location.protocol === 'file:';
+    if (offline) files.push('local.js');
+    else {
+      const preload = document.createElement('link');
+      preload.rel = 'preload';
+      preload.as = 'image';
+      preload.fetchPriority = 'high';
+      preload.href = reader.dataset.firstPage;
+      document.head.append(preload);
+    }
+    // Start the manifest alongside the scripts, preserving the file: loader.
+    const initialManifest = offline ? null :
+      fetch(reader.dataset.manifest).then(response => response.ok ? response.json() : null).catch(() => null);
+    const scripts = files.map(url => new Promise((resolve, reject) => {
       const css = url.endsWith('.css');
       const asset = document.createElement(css ? 'link' : 'script');
       asset.onload = resolve;
@@ -79,9 +92,12 @@ if (reader) {
         asset.src = url;
       }
       document.head.append(asset);
-    }))).then(() => {
+    }));
+    Promise.all([initialManifest, ...scripts]).then(([data]) => {
       window.PortfolioBook.mount(reader, {
         manifest: reader.dataset.manifest,
+        initialManifest: data,
+        rootMargin,
         title: reader.dataset.title,
         fitWidth: true,
         imageLimit: 8,
@@ -91,6 +107,6 @@ if (reader) {
       reader.innerHTML = '<button type="button">重新加载画册</button>';
       reader.firstElementChild.onclick = () => location.reload();
     });
-  }, { rootMargin: '640px 0px' });
+  }, { rootMargin });
   observer.observe(reader);
 }

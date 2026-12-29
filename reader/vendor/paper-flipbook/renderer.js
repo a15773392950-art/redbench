@@ -278,7 +278,8 @@ export function createPaperRenderer(parameters = {}) {
     resolution(false);
     position();
     generation++;
-    cache.forEach(c => { gl.deleteTexture(c.front); gl.deleteTexture(c.back); }); cache.clear(); pending.clear();
+    cache.forEach(c => gl.deleteTexture(c.texture)); cache.clear(); pending.clear();
+    focus = S.cur; still = -1;
     blockKey = ""; shadowKey = ""; if (smHi){ smHi.key = ""; smLo.key = ""; } show(false);
   }
   function resolution(moving){
@@ -290,7 +291,7 @@ export function createPaperRenderer(parameters = {}) {
   /* ---------- page textures ---------- */
   // Uploading and resampling textures must not compete with a moving page.
   const quiet = () => disposed || (!active && !hoverRAF) ? Promise.resolve() : new Promise(resolve => quietWaiters.add(resolve));
-  let rasterChain = Promise.resolve();
+  let focus = 0, still = -1;
   async function raster(sheet, W) {
     if (!sheet || !sheet.src) {
       const blank = document.createElement("canvas"); blank.width = blank.height = 2;
@@ -318,47 +319,48 @@ export function createPaperRenderer(parameters = {}) {
     if (extAniso) gl.texParameterf(gl.TEXTURE_2D, extAniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, maxAniso));
     return t;
   }
-  function prefetch(list){
+  // Cache the two sides independently. Opening pages 2–3 needs the back
+  // of the cover and the front of the next leaf, not page 4.
+  function trimTextures(){
+    const S = getS(), limit = (P.cacheLimit || 10) * (S.spread ? 2 : 1);
+    if (cache.size <= limit) return;
+    // During a jump the old spread stays visible until the new one is complete.
+    const keep = new Set([...statics(active || hoverT), ...statics(null,focus)].map(s => s.page));
+    const far = [...cache].filter(([page]) => !keep.has(page))
+      .sort(([,a],[,b]) => Math.abs(b.idx-focus) - Math.abs(a.idx-focus));
+    for (const [page, entry] of far) {
+      if (cache.size <= limit) break;
+      gl.deleteTexture(entry.texture);
+      cache.delete(page);
+    }
+  }
+  function prefetch(at, background = false){
     if (!ok) return Promise.resolve();
-    const version = generation;
-    const S = getS(), W = Math.min(2048, Math.max(960,Math.ceil(S.pw * Math.min(P.maxDpr,window.devicePixelRatio || 1) * 1.3)));
-    const expanded = new Set(list.filter(i => i >= 0 && i < S.leaves.length));
-    [...expanded].forEach(i => {
-      for (const [step,key] of [[1,"_front"],[-1,"_back"]]) {
-        let cursor=i;
-        for (let depth=0;depth<12;depth++) {
-          const page=S.leaves[cursor][key];
-          if ((page.displayWidth??1)>=.999 && (page.displayHeight??1)>=.999) break;
-          cursor+=step; if(cursor<0||cursor>=S.leaves.length)break;
-          expanded.add(cursor);
-        }
-      }
-    });
-    return Promise.all([...expanded].map(i => {
-      if (cache.has(i)) return Promise.resolve(); if (pending.has(i)) return pending.get(i);
-      const lf = S.leaves[i], urgent = statics(null).some(s => s.idx === i);
-      const job = async () => { await quiet(); if (disposed || version !== generation) return null; const a = await raster(lf._front, W);
-        const b = lf._front.src === lf._back.src ? a : await raster(lf._back, W); return [a, b]; };
-      const run = urgent ? job() : (rasterChain = rasterChain.then(job, job));
-      const pr = run.then(async images => {
-        if (!images) return;
-        const [a,b] = images;
+    if (!background) focus = at;
+    const version = generation, S = getS();
+    const W = Math.min(2048, Math.max(960,Math.ceil(S.pw * Math.min(P.maxDpr,window.devicePixelRatio || 1) * 1.3)));
+    return Promise.all(statics(null,at).map(({idx,page}) => {
+      if (cache.has(page)) return;
+      if (pending.has(page)) return pending.get(page);
+      // Start image requests together. Only GPU work waits for motion to stop.
+      const job = raster(page,W).then(async image => {
         await quiet();
         if (!ok || disposed || version !== generation) return;
-        pending.delete(i);
-        const front = upload(a), tx = {front,back:a === b ? front : upload(b)}; cache.set(i, tx); warm(tx);
-        if (cache.size > (P.cacheLimit || 10)){ const keep = new Set(statics(active || hoverT).map(s => s.idx)); if (active) keep.add(active.idx); if (hoverT) keep.add(hoverT.idx);
-          const far = [...cache.keys()].filter(x => !keep.has(x)).sort((x, y) => Math.abs(y - getS().cur) - Math.abs(x - getS().cur))[0];
-          if (far != null){ const c = cache.get(far); gl.deleteTexture(c.front); gl.deleteTexture(c.back); cache.delete(far); } }
-        idle();
-      }).catch(e => { if (version === generation) pending.delete(i); if (!disposed) console.warn("Book page unavailable; using image fallback", e); });
-      pending.set(i, pr); return pr;
+        const texture = upload(image);
+        cache.set(page,{idx,texture});
+        warm(texture);
+        trimTextures();
+      }).catch(error => {
+        if (!disposed && !background) console.warn("Book texture unavailable; using image fallback",error);
+      }).finally(() => { if (version === generation) pending.delete(page); });
+      pending.set(page,job);
+      return job;
     }));
   }
   // drivers (ANGLE in particular) defer texture uploads and mip builds until first use; touch new textures once while the
   // book is still so that cost never lands on a frame of a turn
   let warmFB = null, warmTex = null;
-  function warm(tx){
+  function warm(texture){
     if (!warmFB){ warmTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, warmTex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, 4, 4);
       warmFB = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, warmFB); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, warmTex, 0); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, warmFB); gl.viewport(0, 0, 4, 4); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
@@ -368,11 +370,11 @@ export function createPaperRenderer(parameters = {}) {
     gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, smCur.tex); gl.bindSampler(3, sampCmp);
     gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, smCur.tex); gl.bindSampler(4, sampRaw);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, grainTex);
-    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tx.back); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tx.front);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texture); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.bindVertexArray(deepVAO); gl.drawElements(gl.TRIANGLES, deepN, gl.UNSIGNED_SHORT, 0);
     gl.bindVertexArray(null); gl.bindSampler(3, null); gl.bindSampler(4, null); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.flush();
   }
-  const has = i => ok && cache.has(i);
+  const ready = sheet => cache.has(sheet.page);
   /* ---------- the book state → a list of sheets with their uniforms ---------- */
   const thick = () => P.thick * getS().pw;
   const zR = i => (getS().leaves.length - i) * thick();      // right stack: leaf i lies at this height (top = cur)
@@ -422,16 +424,24 @@ export function createPaperRenderer(parameters = {}) {
       out.push(s); });
     return out;
   }
-  function statics(T){                                        // the pages that must be ready before the GL book is shown
-    const S = getS(), n = S.leaves.length, cur = S.cur, out = [];
+  // Include every exposed layer behind short inserts. The turning sheet
+  // needs both sides, so check the union of the old and new spreads.
+  function statics(T, at = getS().cur){
+    const S = getS(), n = S.leaves.length, out = [];
     function stack(start,step,key){
       for(let i=start,depth=0;i>=0&&i<n&&depth<12;i+=step,depth++){
-        out.push({idx:i});const page=S.leaves[i][key];
+        const leaf=S.leaves[i], page=leaf[key];
+        out.push({idx:i,page});
+        if (P.show) out.push({idx:i,page:key==="_front"?leaf._back:leaf._front});
         if((page.displayWidth??1)>=.999&&(page.displayHeight??1)>=.999)break;
       }
     }
-    if(S.spread)stack(cur-1,-1,"_back");stack(cur,1,"_front");
-    if(T){if(T.dir>0)stack(T.idx+1,1,"_front");else if(S.spread)stack(T.idx-1,-1,"_back");}
+    function spread(cur){
+      if(S.spread)stack(cur-1,-1,"_back");
+      stack(cur,1,"_front");
+    }
+    spread(at);
+    if(T) spread(at + T.dir);
     return out;
   }
   /* stack edge walls (outer edge, head and foot) of everything below the rendered sheets */
@@ -489,6 +499,7 @@ export function createPaperRenderer(parameters = {}) {
   }
   function render(T){
     if (!ok) return;
+    still = T ? -1 : getS().cur;
     resolution(!!T);
     position();
     const t0 = performance.now(), S = getS();
@@ -540,8 +551,9 @@ export function createPaperRenderer(parameters = {}) {
     gl.bindVertexArray(gridVAO);
     ordered.forEach(s => {
       const a = fadeOf(s); if (a <= 0 || s.deep) return;
-      const tx = cache.get(s.idx);
-      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tx ? tx.back : blankTex); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tx ? tx.front : blankTex);
+      const leaf = S.leaves[s.idx];
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, cache.get(leaf._back)?.texture || blankTex);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, cache.get(leaf._front)?.texture || blankTex);
       gl.uniform1f(u.uAlpha, a); gl.depthMask(a >= 1); setSheet(pr, s); gl.drawElements(gl.TRIANGLES, gridN, gl.UNSIGNED_SHORT, 0);
     });
     // deep sheets last: the top sheets already fill the depth buffer, so only their peeking edges cost fragments
@@ -555,8 +567,8 @@ export function createPaperRenderer(parameters = {}) {
     if (!ok || active || hoverT) return;
     const st = statics(null);
     if (suspended || !st.length) { show(false); return; }
-    // Keep the last complete canvas on screen while a new spread is prepared.
-    if (!st.every(s => cache.has(s.idx))) return;
+    if (!st.every(ready)) { show(false); return; }
+    if (shown && still === getS().cur) return;
     render(null);
   }
   function suspend(on, why = "x"){ if(sus.has(why)===!!on)return; if (on) sus.add(why); else sus.delete(why); suspended = sus.size > 0; if (!ok) return; if (suspended && !active && !hoverT) show(false); else if (!suspended) idle(); }
@@ -568,7 +580,7 @@ export function createPaperRenderer(parameters = {}) {
     return {gl: true, lf, idx, dir, vg: g, p: 0, v: 0, fold, arc: P.arc * (1 - Math.random() * P.arcJitter), peel: 0, lastT: null, theta: dir > 0 ? 0 : 180};
   }
   function begin(lf, idx, dir, vg){
-    if (!has(idx) || !statics({idx,dir}).every(sheet => has(sheet.idx))) return null;
+    if (!ok || !statics({idx,dir}).every(ready)) return null;
     if (hoverT && hoverT.idx === idx && hoverT.dir === dir){ const T = hoverT; hoverT = null; cancelAnimationFrame(hoverRAF); hoverRAF = 0; T.hover = false; T.lastT = null; active = T; notifyActivity(); return T; }
     if (hoverT) endHover(true);
     active = newTurn(lf, idx, dir, vg); notifyActivity(); return active;
@@ -628,7 +640,7 @@ export function createPaperRenderer(parameters = {}) {
   function hover(lf, idx, dir, amount, vg){
     if (!ok || active) return;
     if (hoverT && (hoverT.idx !== idx || hoverT.dir !== dir)) endHover(true);
-    if (!hoverT){ if (amount <= 0 || !has(idx) || !statics({idx,dir}).every(sheet => has(sheet.idx))) return; hoverT = newTurn(lf, idx, dir, vg); hoverT.hover = true; hoverT.arc *= 0.5; lf.style.visibility = "hidden"; }
+    if (!hoverT){ if (amount <= 0 || !statics({idx,dir}).every(ready)) return; hoverT = newTurn(lf, idx, dir, vg); hoverT.hover = true; hoverT.arc *= 0.5; lf.style.visibility = "hidden"; }
     if (!hoverRAF && Math.abs(hoverT.amt-amount) < .002 && Math.abs(hoverT.vg-vg) < .005) return;
     hoverT.amt = cl(amount, 0, 1); hoverT.vg += (cl(vg, 0, 1) - hoverT.vg) * 0.5;
     animateHover();
@@ -650,7 +662,7 @@ export function createPaperRenderer(parameters = {}) {
     if (cv) cv.remove();
     if (bookEl) bookEl.classList.remove("gl3d");
   }
-  return { destroy, init, attach, position, resize, prefetch, has, begin, end, pose, poseClick, playClick, playRelease, poseTrack, clickDuration, hover, endHover, idle, suspend, grain, P,
+  return { destroy, init, attach, position, resize, prefetch, begin, end, pose, poseClick, playClick, playRelease, poseTrack, clickDuration, hover, endHover, idle, suspend, grain, P,
            get canvas(){ return cv; },
            get ok(){ return ok; }, get hovering(){ return !!hoverT; }, get frameMs(){ return frameMs.slice(); } };
 }

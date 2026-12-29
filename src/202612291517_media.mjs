@@ -153,7 +153,11 @@ export function media(output) {
       for (const panel of meta?.fold?.panels || []) panel.file = await pageUrl(panel.file);
     }
     manifest.revision = hash(JSON.stringify(manifest));
-    return { url: await asset('book.json', JSON.stringify(manifest)), ratio: config.height / config.width };
+    return {
+      url: await asset('book.json', JSON.stringify(manifest)),
+      firstPage: 'assets/' + manifest.pages[0] + '?v=' + manifest.revision,
+      ratio: config.height / config.width
+    };
   }
 
   async function project(folder, {standalone = false, photoBackground, contentFiles = []} = {}) {

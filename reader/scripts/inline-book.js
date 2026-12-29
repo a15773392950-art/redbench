@@ -9,9 +9,11 @@
       var pages = [], leaves = [], renderer = null, turn = null, pointer = null;
       var imageCache = new Map();
       var imageLimit = options.imageLimit || 12;
+      var direction = 1, nearby = false;
+      var saveData = navigator.connection && navigator.connection.saveData;
       var renderMotion = false, foldMotion = false, backgroundPaused = false;
       var foldouts = [], foldStates = [];
-      var cur = 0, spread = true, pw = 0, ratio = 1.45, layoutToken = 0, actionToken = 0;
+      var cur = 0, spread = true, pw = 0, ratio = 1.45, warmToken = 0, actionToken = 0;
       var resizeFrame = 0, dragFrame = 0, surfaceFrame = 0, surfaceUntil = 0, hoverTimer = 0, lastWheel = 0, wheelDistance = 0;
       var aborter = new AbortController();
       var events = new AbortController();
@@ -62,16 +64,21 @@
         root.setAttribute('aria-busy', String(busy));
         updateMotion();
       }
-      function pageImage(page) {
+      function pageImage(page, background) {
         // Identical blank pages may share a URL. Each face needs its own DOM node.
-        if (imageCache.has(page)) return imageCache.get(page);
+        var existing = imageCache.get(page);
+        // Keep failed speculative requests quiet until the reader asks for that page.
+        if (existing && (background || !existing.failed)) {
+          if (!background && !existing.decoded) existing.image.fetchPriority = 'high';
+          return existing;
+        }
         var img = document.createElement('img');
         img.alt = options.title+'，第'+page.number+'页'; img.draggable = false; img.decoding = 'async';
         var source = window.PortfolioLocal ? PortfolioLocal.image(page.src) : Promise.resolve(page.src);
-        img.addEventListener('error', function() { if (!disposed) showError(); }, {once:true,signal:events.signal});
+        img.fetchPriority = background ? 'low' : 'high';
         var entry = {image:img,page:page,decoded:false};
         entry.ready = source.then(function(url) { img.src = url; return img.decode(); }).then(function() { entry.decoded = true; return img; },function(error) {
-          if (imageCache.get(page) === entry) imageCache.delete(page);
+          entry.failed = true;
           throw error;
         });
         entry.ready.catch(function() {});
@@ -79,8 +86,8 @@
         imageCache.set(page,entry);
         return entry;
       }
-      function face(page, side) {
-        var img = pageImage(page).image;
+      function face(page, side, background) {
+        var img = pageImage(page,background).image;
         var width=pw*(page.displayWidth || 1),height=pw*ratio*(page.displayHeight || 1);
         img.className = 'inline-book-face '+side+(page.fold?' is-foldout':'');
         img.dataset.kind=page.kind || 'normal';
@@ -88,27 +95,30 @@
         return img;
       }
       function trimImages() {
-        if (imageCache.size <= imageLimit) return;
-        var current = currentPage()+1;
-        var candidates = Array.from(imageCache.values()).filter(function(entry) { return entry.decoded && !entry.image.isConnected; });
+        if (busy || imageCache.size <= imageLimit) return;
+        // Center the cache half a spread ahead in the current reading direction.
+        var current = currentPage()+1 + (spread ? .5 + direction : .5 * direction);
+        var candidates = Array.from(imageCache.values()).filter(function(entry) { return (entry.decoded || entry.failed) && !entry.image.isConnected; });
         candidates.sort(function(a,b) { return Math.abs(b.page.number-current)-Math.abs(a.page.number-current); });
         candidates.forEach(function(entry) { if (imageCache.size > imageLimit) imageCache.delete(entry.page); });
       }
-      function spreadFaces(at) {
+      function spreadFaces(at, background) {
         function stack(start,step,side) {
           var result=[];
           for(var i=start;i>=0&&i<leaves.length&&result.length<12;i+=step){
             var page=side==='left'?leaves[i]._back:leaves[i]._front;
-            result.push(face(page,side));
+            result.push(face(page,side,background));
             if((page.displayWidth||1)>=.999&&(page.displayHeight||1)>=.999)break;
           }
           return result.reverse();
         }
         return (spread?stack(at-1,-1,'left'):[]).concat(stack(at,1,'right'));
       }
-      async function prepareFaces(at) {
-        var images = spreadFaces(at);
+      async function prepareFaces(at, background) {
+        var layoutLeaves = leaves, images = spreadFaces(at,background);
         await Promise.all(images.map(function(img) { return img._bookReady; }));
+        // WebGL may have finished starting up while the pair downloaded.
+        if (!disposed && renderer && renderer.ok && layoutLeaves === leaves) await renderer.prefetch(at,background);
         return images;
       }
       function paint(prepared) {
@@ -172,15 +182,38 @@
         function step(now){surfaceFrame=0;if(disposed)return;syncSurface();if(now<surfaceUntil)surfaceFrame=requestAnimationFrame(step);}
         surfaceFrame=requestAnimationFrame(step);
       }
-      function near() { return [cur-2,cur-1,cur,cur+1,cur+2]; }
+      function canWarm(at) {
+        return nearby && !document.hidden && !disposed && at >= 0 && at <= maxCur();
+      }
+      // Fetch the next pair while this page moves. GPU uploads wait for rest.
+      function lookAhead(at) {
+        if (saveData || !canWarm(at)) return;
+        prepareFaces(at,true).catch(function() {}).finally(trimImages);
+      }
       async function warm() {
-        if (!renderer || !renderer.ok || disposed) return;
-        var token = layoutToken;
-        await renderer.prefetch(near());
-        if (disposed || token !== layoutToken) return;
-        renderer.idle();
+        var token = ++warmToken;
+        try {
+          await prepareFaces(cur);
+        } catch (error) {
+          if (!disposed && !busy && token === warmToken) showError();
+          return;
+        }
+        if (disposed || token !== warmToken || busy) return;
+        if (renderer) {
+          renderer.idle();
+          root.dataset.renderer = renderer.ok ? 'webgl' : 'images';
+        }
         trimImages();
-        root.dataset.renderer = renderer.ok ? 'webgl' : 'images';
+        if (saveData) return;
+        // One spread at a time, in reading order. A speculative failure
+        // must never cover the visible page with a retry prompt.
+        for (var offset of [direction,-direction,2*direction]) {
+          if (token !== warmToken || disposed || busy) return;
+          var at = cur + offset;
+          if (!canWarm(at)) continue;
+          try { await prepareFaces(at,true); } catch (error) { break; }
+          trimImages();
+        }
       }
       function layout() {
         if (!loaded || disposed) return;
@@ -198,7 +231,7 @@
         pw = options.fitWidth ? width/(spread ? 2 : 1) : Math.floor(Math.min(available/(spread ? 2 : 1), pageHeight/ratio));
         pw = Math.max(100,pw);
         if (oldWidth === pw && oldSpread === spread && leaves.length) return;
-        layoutToken++;
+        warmToken++;
         if (renderer) renderer.endHover(true);
         // A viewport change updates dimensions and centering as one layout.
         book.style.transition = 'none';
@@ -228,16 +261,17 @@
         if (pendingLayout) { pendingLayout = false; layout(); }
         warm();
       }
-      function showError() {
+      function showError(retryAction) {
         status.hidden = false; status.textContent = '书页暂时未能加载';
-        if (!status.querySelector('button')) {
-          var retry = document.createElement('button'); retry.type = 'button'; retry.textContent = '重试';
-          retry.addEventListener('click',function() {
-            status.hidden = true;
-            if (loaded) { paint(); warm(); } else load();
-          },{signal:events.signal});
-          status.appendChild(retry);
-        }
+        var retry = document.createElement('button'); retry.type = 'button'; retry.textContent = '重试';
+        retry.onclick = function() {
+          if (disposed || busy) return;
+          status.hidden = true;
+          if (retryAction) retryAction();
+          else if (loaded) { paint(); warm(); }
+          else load();
+        };
+        status.appendChild(retry);
       }
       async function change(dir, grab) {
         if (!loaded || busy || disposed || cur+dir < 0 || cur+dir > maxCur()) return;
@@ -251,22 +285,21 @@
           var prepared = await prepareFaces(cur+dir);
           if (disposed || token !== actionToken) return;
           if (renderer && renderer.ok && !reduced.matches) {
-            await renderer.prefetch([cur-1,cur,cur+dir-1,cur+dir]);
-            if (disposed || token !== actionToken) return;
             turn = renderer.begin(leaves[index],index,dir,grab == null ? .3 : grab);
           }
           sound.begin(turn ? turn.p : 0);
           if (!turn) sound.play();
           if (turn) {
+            lookAhead(cur+2*dir);
             book.style.transform = spread ? 'translateX('+(cur+dir === 0 ? -pw/2 : cur+dir === leaves.length ? pw/2 : 0)+'px)' : '';
             await renderer.playClick(turn);
             if (disposed || token !== actionToken) return;
           }
-          cur += dir; paint(prepared);
+          direction = dir; cur += dir; paint(prepared);
           if (turn) renderer.end(turn);
           else if (renderer) renderer.idle();
           status.hidden = true;
-        } catch(error) { if (!disposed) { console.warn('Book page unavailable',error); showError(); } }
+        } catch(error) { if (!disposed) { console.warn('Book page unavailable',error); showError(function() { change(dir,grab); }); } }
         finally { if (!disposed && token === actionToken) finishAction(); }
       }
       async function jump(number) {
@@ -282,12 +315,13 @@
           await closeFoldouts();
           if(disposed || token!==actionToken)return;
           var prepared = await prepareFaces(target);
-          if (renderer) await renderer.prefetch([target-1,target]);
           if (disposed || token !== actionToken) return;
           sound.play();
+          direction = target > cur ? 1 : -1;
           cur = target; paint(prepared); pageInput.value = currentPage()+1;
+          status.hidden = true;
           if (renderer) renderer.idle();
-        } catch(error) { if (!disposed) showError(); }
+        } catch(error) { if (!disposed) showError(function() { jump(number); }); }
         finally { if (!disposed && token === actionToken) finishAction(); }
       }
       on(previous,'click',function() { change(-1); });
@@ -355,18 +389,22 @@
           var dx = gesture.x-gesture.startX;
           var commit = !cancelled && (-dx*gesture.dir > pw*.2 || (turn && turn.v > .7));
           var activeTurn = turn;
-          var prepared = gesture.prepared ? await gesture.prepared : null;
+          var prepared = commit ? await gesture.prepared : null;
           if (disposed) return;
-          if (commit && !prepared) commit = false;
-          if (commit && renderer && renderer.ok && !activeTurn) {
-            await renderer.prefetch([cur-1,cur,cur+gesture.dir-1,cur+gesture.dir]);
-            if (disposed) return;
+          if (commit && !prepared) {
+            commit = false;
+            showError(function() { change(gesture.dir,gesture.grab); });
           }
+          if (commit && !activeTurn && renderer && renderer.ok && !reduced.matches) {
+            var idx = gesture.dir > 0 ? cur : cur-1;
+            activeTurn = renderer.begin(leaves[idx],idx,gesture.dir,gesture.grab);
+          }
+          if (commit && activeTurn) lookAhead(cur+2*gesture.dir);
           if (activeTurn) {
             await renderer.playRelease(activeTurn,gesture.dir > 0 ? (commit ? 180 : 0) : (commit ? 0 : 180));
             if (disposed) return;
           }
-          if (commit) cur += gesture.dir;
+          if (commit) { direction = gesture.dir; cur += gesture.dir; status.hidden = true; }
           paint(commit ? prepared : undefined);
           if (activeTurn) renderer.end(activeTurn);
           else if (renderer) renderer.idle();
@@ -396,17 +434,22 @@
       if(options.scroller)paneObserver.observe(options.scroller,{attributes:true,attributeFilter:['aria-hidden','style']});
       var articleResize=new ResizeObserver(syncSurface);
       if(root.parentElement)articleResize.observe(root.parentElement);
-      on(document,'visibilitychange',function() { if(document.hidden)sound.stop(); if (renderer) renderer.suspend(document.hidden,'hidden'); });
+      on(document,'visibilitychange',function() {
+        if (document.hidden) sound.stop();
+        else if (nearby && loaded && !busy) warm();
+        if (renderer) renderer.suspend(document.hidden,'hidden');
+      });
       async function load() {
         if (loaded || loading || disposed) return;
-        loading = true; sound.preload();
+        loading = true;
         status.hidden = false; status.textContent = '画册加载中…';
         try {
           var manifest = new URL(options.manifest, document.baseURI);
-          var data;
+          var data = options.initialManifest;
+          options.initialManifest = null;
           if (window.PortfolioLocal) {
             data = await PortfolioLocal.read(manifest);
-          } else {
+          } else if (!data) {
             var response = await fetch(manifest,{signal:aborter.signal});
             if (!response.ok) throw new Error('Book manifest unavailable');
             data = await response.json();
@@ -422,12 +465,18 @@
             return page;
           });
           loaded = true;
-          layout(); status.hidden = true;
+          layout();
+          lookAhead(1);
+          pageImage(pages[0]).ready.then(function() {
+            if (disposed) return;
+            if (!actionToken) status.hidden = true;
+            sound.preload();
+          }).catch(function() {});
           if (!reduced.matches) {
             try {
               var module = window.PortfolioLocal ? await PortfolioLocal.read(engineUrl) : await import(engineUrl);
               if (disposed) return;
-              renderer = module.createPaperRenderer({ratio:ratio,cacheLimit:options.cacheLimit,onTurnProgress:function(progress) { sound.move(progress); },surfaceRoot:root.closest('#work-overlay'),loadImage:function(page) { return pageImage(page).ready; },onActivity:function(active) { renderMotion = active; updateMotion(); }});
+              renderer = module.createPaperRenderer({ratio:ratio,cacheLimit:options.cacheLimit,onTurnProgress:function(progress) { sound.move(progress); },surfaceRoot:root.closest('#work-overlay'),loadImage:function(page) { return pageImage(page,true).ready; },onActivity:function(active) { renderMotion = active; updateMotion(); }});
               if (!renderer.init(book,function() { return {cur:cur,leaves:leaves,pw:pw,spread:spread}; })) {
                 renderer.destroy(); renderer = null; root.dataset.renderer = 'images'; return;
               }
@@ -439,15 +488,19 @@
         finally { loading = false; }
       }
       var observer = new IntersectionObserver(function(entries) {
-        var visible = entries[0].isIntersecting;
-        if (visible) { load(); if (renderer) renderer.suspend(false,'offscreen'); }
+        nearby = entries[0].isIntersecting;
+        if (nearby) {
+          if (!loaded) load();
+          else if (!busy) warm();
+          if (renderer) renderer.suspend(false,'offscreen');
+        }
         else { sound.stop(); if (renderer) { renderer.endHover(true); renderer.suspend(true,'offscreen'); } }
-      },{root:options.scroller || null,rootMargin:'350px 0px'});
+      },{root:options.scroller || null,rootMargin:options.rootMargin || '350px 0px'});
       observer.observe(root);
       return {
         destroy:function() {
           if (disposed) return;
-          disposed = true; actionToken++; layoutToken++;
+          disposed = true; actionToken++; warmToken++;
           sound.destroy();
           clearFoldouts();busy = renderMotion = foldMotion = false; updateMotion();
           aborter.abort(); events.abort(); observer.disconnect(); resize.disconnect();paneObserver.disconnect();articleResize.disconnect();

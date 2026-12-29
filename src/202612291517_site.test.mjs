@@ -412,6 +412,9 @@ test('each gallery item opens a self-contained page with working responsive asse
     if (!manifest) continue;
     const book = await json(manifest);
     await offline(manifest);
+    // A different query string would make the browser download the cover twice.
+    assert.equal(page.match(/data-first-page="([^"]+)"/)?.[1],
+      join(dirname(manifest), book.pages[0]) + '?v=' + book.revision);
     const engine = page.match(/data-engine="([^"]+)"/)[1];
     assert.doesNotMatch(page, /(?:src|href)="(?:local\.js|assets\/reader-)/);
     await exists('local.js');

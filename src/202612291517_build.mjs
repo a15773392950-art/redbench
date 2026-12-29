@@ -7,7 +7,7 @@ const readerFiles = [
   'scripts/paper-sound.js', 'vendor/paper-flipbook/renderer.js', 'vendor/paper-flipbook/LICENSE',
   ...[1, 2, 3].map(n => `resource/audio/book/page-turn-${n}.m4a`)
 ];
-import { hash, list, media } from './202612271203_media.mjs';
+import { hash, list, media } from './202612291517_media.mjs';
 import { workLayout } from './202612272320_works.mjs';
 import { groupInfoPhotos, infoLayout } from './202612192202_info.mjs';
 import { siteFonts, localPayloads } from './202612172134_static.mjs';
@@ -25,7 +25,7 @@ await rm(output, { recursive: true, force: true });
 await mkdir(join(output, 'assets'), { recursive: true });
 const style = await readFile('src/202612272320_site.css', 'utf8');
 await copyFile('src/202612162218_local.js', join(output, 'local.js'));
-const js = await asset('site.js', await readFile('src/202612192209_site.js'));
+const js = await asset('site.js', await readFile('src/202612291517_site.js'));
 // Social cards keep PNG because some crawlers still do not accept WebP.
 const workPreview = await asset('work.png', await sharp('resource/social/202612271205_works.webp').png().toBuffer());
 const favicon = await asset('favicon.png', await sharp('resource/favicon/202612170022_红色板凳.webp')
@@ -129,7 +129,7 @@ async function article(item) {
   const { copy } = item;
   const photos = item.groups ? infoGallery(item.groups) : articlePhotos(item);
   const book = item.book ? `<section data-manifest="${item.book.url}" data-title="${escape(item.name)}"
-    data-engine="${await readerPath()}" style="--ratio:${item.book.ratio}"></section>` : '';
+    data-engine="${await readerPath()}" data-first-page="${item.book.firstPage}" style="--ratio:${item.book.ratio}"></section>` : '';
   return `<article aria-label="${escape(item.name)}">
     ${copy ? `<div class="copy">${copy}</div>` : ''}
     ${photos}
